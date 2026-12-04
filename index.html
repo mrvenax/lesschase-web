@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LessChase – Menej urgovania. Podklady pod kontrolou.</title>
+<meta name="description" content="LessChase automatizuje zber, triedenie a kontrolu firemných podkladov a pripraví pripomienky na tie, ktoré chýbajú.">
+<link rel="canonical" href="https://lesschase.sk/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="sk_SK">
+<meta property="og:url" content="https://lesschase.sk/">
+<meta property="og:title" content="LessChase – Menej urgovania. Podklady pod kontrolou.">
+<meta property="og:description" content="Nenahrádza váš účtovný program. Stráži, čo do neho ešte neprišlo.">
+<meta property="og:image" content="https://lesschase.sk/logo.png">
+<link rel="icon" href="/ikona.png">
+<link rel="apple-touch-icon" href="/ikona.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#112036;--mute:#4f5e70;--line:#dde4ea;--teal:#037161;--tealbg:#e2f3ef;--soft:#f3f7f8;--card:#ffffff;--navy:#112036;--red:#b8391f;--redbg:#fbeae5;--logo-f:none}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1622;--ink:#e7eef4;--mute:#a3b2c0;--line:#24364a;--teal:#41c7ad;--tealbg:#10302b;--soft:#101e2c;--card:#132435;--navy:#060e17;--red:#ff8f74;--redbg:#3a1c16;--logo-f:brightness(0) invert(1)}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+a{color:var(--teal)}
+a:focus-visible,.btn:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
+.in{max-width:1180px;margin:0 auto}
+.band{padding-block:clamp(40px,6vw,88px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+header.band{padding-block:18px}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.nav img{height:34px;width:auto;display:block;filter:var(--logo-f)}
+.nav nav{display:flex;gap:22px;align-items:center;flex-wrap:wrap;font-size:15px;font-weight:500}
+.nav nav a{color:var(--ink);text-decoration:none}
+.nav nav a:hover{color:var(--teal)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:10px;font-weight:600;text-decoration:none;background:var(--teal);color:#fff;border:1px solid var(--teal)}
+@media(prefers-color-scheme:dark){.btn{color:#05221c}}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:hover{filter:brightness(1.08)}
+.nav .btn{min-height:40px;padding:0 16px;font-size:15px}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center;padding-top:clamp(24px,4vw,56px)}
+.hero h1{font-size:clamp(38px,5.4vw,62px);font-weight:800}
+.lead{font-size:clamp(18px,1.6vw,21px);color:var(--mute);margin:22px 0 0;max-width:34em}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px;align-items:center}
+.mail{font-size:15px;color:var(--mute);margin-top:14px}
+.mail b{color:var(--ink);font-weight:600}
+.mail a{text-decoration:none}
+.case{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 2px rgba(17,32,54,.06),0 12px 32px -18px rgba(17,32,54,.35);overflow:hidden}
+.case-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px;border-bottom:1px solid var(--line)}
+.case-h h3{font-size:19px}
+.case-h p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.pill{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--redbg);color:var(--red)}
+.docs{list-style:none;margin:0;padding:6px 20px}
+.docs li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:15px}
+.docs li:last-child{border-bottom:0}
+.docs small{display:block;color:var(--mute);font-size:13px}
+.ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--tealbg);color:var(--teal)}
+.ic svg{width:14px;height:14px}
+.miss .ic{background:var(--redbg);color:var(--red)}
+.st{font-size:13px;font-weight:600;color:var(--teal);white-space:nowrap}
+.miss .st{color:var(--red)}
+.draft{margin:0 12px 12px;background:var(--soft);border-radius:12px;padding:14px 16px;font-size:14px}
+.draft b{display:block;font-size:13px;color:var(--teal);margin-bottom:4px}
+.draft p{margin:0}
+.draft .act{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--mute)}
+.draft .act span:last-child{font-weight:600;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--card)}
+.note{font-size:13px;color:var(--mute);margin:10px 4px 0;text-align:right}
+.pos{background:var(--navy);color:#fff}
+.pos .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
+.pos h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;color:#fff}
+.pos h2 span{color:#6fd8c3}
+.pos p{margin:0;color:#c9d5e0;font-size:17px}
+.sec h2{font-size:clamp(28px,3.4vw,40px);font-weight:800;max-width:20em}
+.sec .sub{color:var(--mute);font-size:18px;margin:12px 0 0;max-width:40em}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:40px;border-top:2px solid var(--teal)}
+.steps div{padding:20px 22px 4px 0;position:relative}
+.steps div::before{content:"";position:absolute;top:-8px;left:0;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--teal)}
+.steps h3{font-size:19px;margin:8px 0 8px}
+.steps p{margin:0;color:var(--mute);font-size:15px}
+.alt{background:var(--soft)}
+.uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:36px}
+.use{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.use h3{font-size:20px;margin-bottom:6px}
+.use>p{margin:0 0 14px;color:var(--mute);font-size:15px}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--tealbg);color:var(--teal);font-weight:500}
+.pilot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
+.pilot ol{list-style:none;margin:0;padding:0;counter-reset:p}
+.pilot li{counter-increment:p;display:grid;grid-template-columns:40px minmax(0,1fr);gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+.pilot li::before{content:counter(p);width:34px;height:34px;border-radius:10px;background:var(--teal);color:#fff;font:700 16px Manrope,sans-serif;display:grid;place-items:center}
+.pilot li b{display:block;font-size:17px}
+.pilot li span{color:var(--mute);font-size:15px}
+.honest{margin-top:24px;padding:16px 18px;border-left:3px solid var(--teal);background:var(--soft);border-radius:0 10px 10px 0;font-size:15px;color:var(--mute)}
+.honest b{color:var(--ink)}
+.end{background:var(--teal);color:#fff}
+@media(prefers-color-scheme:dark){.end{background:#0d4d43}}
+.end .in{display:flex;justify-content:space-between;align-items:center;gap:28px;flex-wrap:wrap}
+.end h2{font-size:clamp(28px,3.6vw,42px);font-weight:800;color:#fff}
+.end p{margin:10px 0 0;color:#d9f1ec;font-size:17px}
+.end .btn{background:#fff;color:#112036;border-color:#fff}
+.end .addr{color:#fff;font-weight:600;font-size:18px;margin-top:12px;display:block;overflow-wrap:anywhere}
+footer.band{padding-block:28px;font-size:14px;color:var(--mute)}
+footer .in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+footer img{height:24px;filter:var(--logo-f)}
+@media(max-width:900px){.hero,.pos .in,.pilot{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:24px;border-top:0}.steps div{border-top:2px solid var(--teal)}.uses{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.nav nav a:not(.btn){display:none}.steps{grid-template-columns:minmax(0,1fr)}.nav img{height:28px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="in nav">
+  <a href="/" aria-label="LessChase"><img src="logo.png" alt="LessChase" width="720" height="248"></a>
+  <nav>
+    <a href="#ako">Ako to funguje</a>
+    <a href="#pre-koho">Pre koho</a>
+    <a href="#pilot">Pilot</a>
+    <a class="btn" href="mailto:lesschasesk@gmail.com?subject=Ukážka%20LessChase">Dohodnúť ukážku</a>
+  </nav>
+</div></header>
+
+<main>
+<section class="band" style="padding-top:0"><div class="in hero">
+  <div>
+    <h1>Menej urgovania. Podklady pod kontrolou.</h1>
+    <p class="lead">LessChase automatizuje zber, triedenie a kontrolu firemných podkladov. Ukáže, čo od koho ešte chýba, a pripraví pripomienku, ktorú len skontrolujete a odošlete.</p>
+    <div class="cta">
+      <a class="btn" href="mailto:lesschasesk@gmail.com?subject=Ukážka%20LessChase">Chcem 20-minútovú ukážku</a>
+      <a class="btn ghost" href="#ako">Ako to funguje</a>
+    </div>
+    <p class="mail">Alebo napíšte na <b>lesschasesk@gmail.com</b> či zavolajte na <a href="tel:+421949145104"><b>0949 145 104</b></a></p>
+  </div>
+  <div>
+    <div class="case" aria-label="Ukážka prípadu v LessChase">
+      <div class="case-h">
+        <div><h3>Kvetinárstvo Ruža s.r.o.</h3><p>Podklady za november 2026 · termín 10. 12.</p></div>
+        <span class="pill">2 chýbajú</span>
+      </div>
+      <ul class="docs">
+        <li><span class="ic"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Prijaté faktúry<small>14 dokladov · 3. 12.</small></span><span class="st">Prijaté</span></li>
+        <li><span class="ic"><svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Vydané faktúry<small>6 dokladov · 3. 12.</small></span><span class="st">Prijaté</span></li>
+        <li class="miss"><span class="ic"><svg viewBox="0 0 14 14"><path d="M4 4l6 6M10 4l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span>Bankový výpis<small>účet v Tatra banke</small></span><span class="st">Chýba</span></li>
+        <li class="miss"><span class="ic"><svg viewBox="0 0 14 14"><path d="M4 4l6 6M10 4l-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span>Pokladničné doklady<small>pokladňa predajne</small></span><span class="st">Chýba</span></li>
+      </ul>
+      <div class="draft">
+        <b>Pripravená pripomienka</b>
+        <p>Dobrý deň, pani Kováčová, na spracovanie novembra nám ešte chýba bankový výpis a pokladničné doklady. Pošlite ich, prosím, do 10. 12. Ďakujeme.</p>
+        <div class="act"><span>Komu: jana.kovacova@ruza-kvety.sk</span><span>Skontrolovať a odoslať</span></div>
+      </div>
+    </div>
+    <p class="note">Ilustračná ukážka, firma a údaje sú vymyslené.</p>
+  </div>
+</div></section>
+
+<section class="band pos"><div class="in">
+  <h2>Nenahrádza váš účtovný program. <span>Stráži, čo do neho ešte neprišlo.</span></h2>
+  <p>Faktúry, výpisy, protokoly aj revízne správy dnes chodia e-mailom, cez WhatsApp aj osobne. Niekto ich musí roztriediť, porovnať so zoznamom a pripomenúť sa tým, ktorí meškajú. Túto opakovanú prácu berie LessChase na seba. Váš účtovný alebo servisný program zostáva tak, ako ho poznáte.</p>
+</div></section>
+
+<section class="band sec" id="ako"><div class="in">
+  <h2>Štyri kroky, ktoré dnes robíte ručne</h2>
+  <p class="sub">Človek rozhoduje tam, kde je to potrebné. Rutinné porovnávanie a písanie pripomienok robí program.</p>
+  <div class="steps">
+    <div><h3>Nastavíte, čo potrebujete</h3><p>Aké podklady, od koho a do kedy. Pre účtovníctvo aj servis máme pripravené šablóny, ktoré si upravíte.</p></div>
+    <div><h3>Podklad sa zaradí</h3><p>Prijatý podklad sa priradí ku klientovi a obdobiu alebo k zákazke a zapíše sa do histórie.</p></div>
+    <div><h3>Program porovná zoznamy</h3><p>Ukáže, čo chýba, čo je po termíne a kde chýba údaj. Duplicity a nejasné prípady označí na kontrolu.</p></div>
+    <div><h3>Pripomienka je pripravená</h3><p>Konkrétny text s tým, čo chýba. Adresáta aj znenie skontrolujete a odošlete vy.</p></div>
+  </div>
+</div></section>
+
+<section class="band sec alt" id="pre-koho"><div class="in">
+  <h2>Pre firmy, ktoré každý mesiac niečo naháňajú</h2>
+  <p class="sub">Spoločné majú to isté: podklady od viacerých ľudí, termíny a niekoho, kto to musí ustrážiť.</p>
+  <div class="uses">
+    <div class="use"><h3>Účtovné kancelárie</h3><p>Podklady od klientov za každý mesiac. Kto poslal všetko, komu chýba výpis a komu treba napísať ešte dnes.</p><div class="tags"><span>faktúry</span><span>bankové výpisy</span><span>pokladňa</span><span>mzdy</span></div></div>
+    <div class="use"><h3>Servis a montáž</h3><p>Dokumenty ku každej zákazke. Bez revíznej správy a odovzdávacieho protokolu sa zákazka neuzavrie.</p><div class="tags"><span>revízne správy</span><span>odovzdávacie protokoly</span><span>fotky z montáže</span></div></div>
+    <div class="use"><h3>Školiace strediská</h3><p>Doklady účastníkov pred kurzom a po ňom. Prehľad, kto čo doniesol a čomu sa blíži platnosť.</p><div class="tags"><span>prihlášky</span><span>potvrdenia</span><span>prezenčné listiny</span><span>certifikáty</span></div></div>
+  </div>
+</div></section>
+
+<section class="band sec" id="pilot"><div class="in pilot">
+  <div>
+    <h2>Hľadáme prvé firmy na pilot</h2>
+    <p class="sub">Hľadáme niekoľko firiem, ktoré chcú na jednom konkrétnom procese overiť, koľko ručnej práce im LessChase ušetrí.</p>
+    <div class="honest"><b>Čo pilot zatiaľ nerobí:</b> automatický príjem príloh priamo z e-mailovej schránky pripravujeme. Zapneme ho až vtedy, keď ho overíme v praxi. Dovtedy prijatie podkladu potvrdíte jedným klikom.</div>
+  </div>
+  <ol>
+    <li><div><b>Krátka ukážka, 20 minút</b><span>Ukážeme program na vymyslenom príklade a vypočujeme si, ako to máte dnes.</span></div></li>
+    <li><div><b>Vyberieme jeden proces</b><span>Napríklad mesačné podklady od klientov alebo dokumenty k zákazkám.</span></div></li>
+    <li><div><b>Nastavíme ho na vaše podklady</b><span>Typy dokumentov, termíny a texty pripomienok podľa toho, ako pracujete.</span></div></li>
+    <li><div><b>Po pár týždňoch spolu vyhodnotíme</b><span>Porovnáme čas strávený naháňaním pred pilotom a počas neho. Rozhodnete sa podľa výsledku.</span></div></li>
+  </ol>
+</div></section>
+
+<section class="band end" id="kontakt"><div class="in">
+  <div>
+    <h2>Pozrite si LessChase na vlastné oči</h2>
+    <p>Napíšte alebo zavolajte, aký proces vás najviac zdržiava. Ozveme sa s návrhom termínu ukážky.</p>
+    <a class="addr" href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a>
+    <a class="addr" href="tel:+421949145104" style="margin-top:4px">0949 145 104</a>
+  </div>
+  <a class="btn" href="mailto:lesschasesk@gmail.com?subject=Ukážka%20LessChase">Dohodnúť ukážku</a>
+</div></section>
+</main>
+
+<footer class="band"><div class="in">
+  <img src="logo.png" alt="LessChase" width="70" height="24">
+  <span>© 2026 LessChase · <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> · <a href="tel:+421949145104" style="white-space:nowrap">0949 145 104</a></span>
+</div></footer>
+</body>
+</html>
