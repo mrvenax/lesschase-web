@@ -1,2 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://lesschase.sk/</loc></url></urlset>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://lesschase.sk/</loc></url>
+<url><loc>https://lesschase.sk/ukazka/</loc></url>
+<url><loc>https://lesschase.sk/ako-to-funguje/</loc></url>
+<url><loc>https://lesschase.sk/pre-koho/</loc></url>
+<url><loc>https://lesschase.sk/vypocet-casu/</loc></url>
+<url><loc>https://lesschase.sk/nasadenie/</loc></url>
+<url><loc>https://lesschase.sk/udaje-a-bezpecnost/</loc></url>
+<url><loc>https://lesschase.sk/otazky/</loc></url>
+<url><loc>https://lesschase.sk/kontakt/</loc></url>
+</urlset>

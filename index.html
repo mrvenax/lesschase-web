@@ -13,329 +13,34 @@
 <meta property="og:description" content="Nenahrádza váš účtovný program. Stráži, čo do neho ešte neprišlo.">
 <meta property="og:image" content="https://lesschase.sk/logo.png">
 <meta name="theme-color" content="#112036">
-<link rel="icon" href="ikona.png">
-<link rel="apple-touch-icon" href="ikona.png">
-<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="fonts/fonts.css">
-<style>
-:root{
-  --bg:#ffffff;--ink:#112036;--mute:#5b6b7a;--line:#d9e1df;--teal:#037161;--teal2:#025a4d;--tealbg:#e3f1ee;
-  --soft:#f4f7f6;--card:#ffffff;--navy:#112036;--navy2:#20364a;--navmute:#c5d3da;
-  --red:#b42318;--redbg:#fbe9e4;--amber:#8a5a00;--amberbg:#fff3d6;--blue:#1f4e8c;--bluebg:#e7eef8;
-  --shadow:0 1px 2px rgba(17,32,54,.06),0 24px 48px -24px rgba(17,32,54,.35);
-  --logo-f:none;--app-bg:#f4f7f6
-}
-@media(prefers-color-scheme:dark){:root{
-  --bg:#0b1622;--ink:#e7eef4;--mute:#a3b2c0;--line:#24364a;--teal:#41c7ad;--teal2:#5fd6be;--tealbg:#10302b;
-  --soft:#101e2c;--card:#132435;--navy:#060e17;--navy2:#1b2f44;--navmute:#9fb2bf;
-  --red:#ff8f74;--redbg:#3a1c16;--amber:#f2c062;--amberbg:#3a2c10;--blue:#8fb6f0;--bluebg:#16263c;
-  --shadow:0 1px 2px rgba(0,0,0,.3),0 24px 48px -24px rgba(0,0,0,.7);
-  --logo-f:brightness(0) invert(1);--app-bg:#0f1c29
-}}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:hidden;margin:0}
-h1,h2,h3{font-family:Manrope,Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
-a{color:var(--teal)}
-button{font:inherit;color:inherit;cursor:pointer}
-a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--teal);outline-offset:3px}
-.in{max-width:1180px;margin:0 auto}
-.band{padding-top:clamp(48px,7vw,104px);padding-bottom:clamp(48px,7vw,104px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
-.eyebrow{display:inline-block;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--teal);margin-bottom:14px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:10px;font-weight:600;text-decoration:none;background:var(--teal);color:#fff;border:1px solid var(--teal);transition:background .15s,transform .15s}
-.btn:hover{background:var(--teal2);border-color:var(--teal2)}
-.btn:active{transform:translateY(1px)}
-.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
-.btn.ghost:hover{border-color:var(--teal);color:var(--teal)}
-@media(prefers-color-scheme:dark){.btn{color:#05221c}.btn.ghost{color:var(--ink)}}
-
-/* header */
-header{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.86);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid transparent;transition:border-color .2s}
-@media(prefers-color-scheme:dark){header{background:rgba(11,22,34,.86)}}
-header.scrolled{border-bottom-color:var(--line)}
-.nav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px max(5vw,16px);max-width:calc(1180px + 10vw);margin:0 auto}
-.nav img{height:32px;width:auto;display:block;filter:var(--logo-f)}
-.nav nav{display:flex;gap:24px;align-items:center;font-size:15px;font-weight:500}
-.nav nav a{color:var(--ink);text-decoration:none}
-.nav nav a:hover{color:var(--teal)}
-.nav .btn{min-height:40px;padding:0 16px;font-size:15px}
-.nav nav a.btn{color:#fff}.nav nav a.btn:hover{color:#fff}
-@media(prefers-color-scheme:dark){.nav nav a.btn,.nav nav a.btn:hover{color:#05221c}}
-
-/* hero */
-.hero{padding-top:clamp(32px,5vw,72px);padding-bottom:0}
-.hero-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(28px,5vw,80px);align-items:center}
-.hero-text .lead{margin-top:24px;max-width:34em}
-.video{margin:0;justify-self:end}
-.video-frame{position:relative;width:min(300px,72vw);aspect-ratio:9/16;border-radius:28px;overflow:hidden;background:#112036;box-shadow:var(--shadow);border:6px solid #112036}
-@supports not (aspect-ratio:1){.video-frame{height:0;padding-top:177.78%}.video-frame video{position:absolute;top:0;left:0}}
-.video-frame video{display:block;width:100%;height:100%;object-fit:cover;background:#112036}
-.video-play{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;border:0;background:rgba(3,113,97,.92);box-shadow:0 10px 30px -8px rgba(0,0,0,.5);transition:transform .15s,opacity .2s}
-.video-play:hover{transform:scale(1.06)}
-.video-play span{position:absolute;left:31px;top:24px;border-style:solid;border-width:14px 0 14px 22px;border-color:transparent transparent transparent #fff}
-.video-play[hidden]{display:none}
-.video figcaption{text-align:center;font-size:13px;color:var(--mute);margin-top:10px}
-.hero h1{font-size:clamp(40px,6vw,72px);font-weight:800}
-.hero h1 em{font-style:normal;color:var(--teal)}
-.lead{font-size:clamp(18px,1.6vw,20px);color:var(--mute);margin:0}
-.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px;align-items:center}
-.contact-line{font-size:15px;color:var(--mute);margin-top:14px}
-.contact-line a{color:var(--ink);font-weight:600;text-decoration:none;white-space:nowrap}
-.contact-line a:hover{color:var(--teal)}
-
-/* demo controls */
-.demo-wrap{margin-top:clamp(36px,5vw,64px);position:relative}
-.demo-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:4px}
-.seg button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-size:15px;font-weight:600;color:var(--mute)}
-.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(17,32,54,.15)}
-.hint{font-size:14px;color:var(--mute);display:flex;align-items:center;gap:8px}
-.hint .dot{width:8px;height:8px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 0 rgba(3,113,97,.5);animation:ping 2s infinite}
-@keyframes ping{0%{box-shadow:0 0 0 0 rgba(3,113,97,.45)}70%{box-shadow:0 0 0 10px rgba(3,113,97,0)}100%{box-shadow:0 0 0 0 rgba(3,113,97,0)}}
-
-/* app window */
-.app{border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);background:var(--app-bg);font-size:14px;position:relative}
-.app-title{display:flex;align-items:center;gap:10px;height:36px;padding:0 14px;background:var(--card);border-bottom:1px solid var(--line);font-size:12px;color:var(--mute)}
-.app-title i{display:block;width:10px;height:10px;border-radius:50%;background:var(--line)}
-.app-title span{margin-left:6px}
-.app-head{display:flex;justify-content:space-between;align-items:center;height:52px;padding:0 20px;background:var(--card);border-bottom:1px solid var(--line)}
-.app-head img{height:20px;filter:var(--logo-f)}
-.app-head b{font-weight:500;color:var(--mute);font-size:14px}
-.app-body{display:grid;grid-template-columns:176px minmax(0,1fr);min-height:560px}
-.side{background:#112036;padding:20px 0;display:flex;flex-direction:column}
-@media(prefers-color-scheme:dark){.side{background:#081320}}
-.side button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--navmute);padding:10px 20px;font-size:15px;border-left:3px solid transparent;position:relative}
-.side button:hover{color:#fff}
-.side button[aria-current=page]{background:var(--navy2);color:#fff;border-left-color:#41c7ad}
-.side .badge{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:#41c7ad;color:#06221c;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px}
-.side .about{margin-top:auto;font-size:13px}
-.main{padding:20px 22px;min-width:0;position:relative}
-.view-h{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
-.view-h h3{font-family:Inter,sans-serif;font-size:22px;font-weight:700;letter-spacing:-.01em}
-.chip{background:var(--card);padding:6px 12px;border-radius:4px;font-size:13px}
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:12px 12px 14px;min-height:96px}
-.kpi strong{display:block;font-family:Inter,sans-serif;font-size:28px;font-weight:700;line-height:1.2;transition:transform .25s}
-.kpi strong.bump{transform:scale(1.18)}
-.kpi span{font-size:13px;color:var(--mute);display:block;line-height:1.35}
-.kpi small{font-size:12px;color:var(--mute);display:block;margin-top:4px}
-.k-red strong{color:var(--red)}.k-amber strong{color:var(--amber)}.k-blue strong{color:var(--blue)}.k-teal strong{color:var(--teal)}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:14px 16px}
-.panel-h{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
-.panel-h h4{margin:0;font-size:17px;font-weight:700}
-.pbtn{background:var(--teal);color:#fff;border:1px solid var(--teal);border-radius:3px;padding:7px 12px;font-size:13px;font-weight:500}
-.pbtn:hover{background:var(--teal2)}
-.pbtn[disabled]{background:var(--soft);border-color:var(--line);color:var(--mute);cursor:default}
-@media(prefers-color-scheme:dark){.pbtn{color:#05221c}}
-.sbtn{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:6px 10px;font-size:13px}
-.sbtn:hover{background:var(--tealbg)}
-table.t{width:100%;border-collapse:collapse;font-size:13.5px}
-.t th{text-align:left;font-weight:600;padding:9px 10px;background:var(--soft);border-bottom:1px solid var(--line);white-space:nowrap}
-.t td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
-.t tbody tr{cursor:pointer;transition:background .15s}
-.t tbody tr:hover{background:var(--tealbg)}
-.t tbody tr.flash{animation:flash 1.2s}
-@keyframes flash{0%{background:var(--tealbg)}100%{background:transparent}}
-.t td.c-date{white-space:nowrap}
-.t .late{color:var(--red);font-weight:600}
-.t .reason b{font-weight:600}
-.t .r-red{color:var(--red)}.t .r-amber{color:var(--amber)}.t .r-blue{color:var(--blue)}
-.empty{padding:28px 10px;text-align:center;color:var(--mute)}
-.empty b{display:block;color:var(--teal);font-size:16px;margin-bottom:4px}
-
-/* detail drawer */
-.drawer{position:absolute;top:0;right:0;bottom:0;width:min(400px,100%);background:var(--card);border-left:1px solid var(--line);box-shadow:-20px 0 40px -24px rgba(17,32,54,.4);transform:translateX(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:5;display:flex;flex-direction:column;visibility:hidden}
-.drawer.open{transform:none;visibility:visible}
-.drawer-h{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.drawer-h h4{margin:0;font-size:17px}
-.drawer-h p{margin:2px 0 0;font-size:13px;color:var(--mute)}
-.x{border:0;background:transparent;font-size:22px;line-height:1;color:var(--mute);padding:2px 6px}
-.drawer-b{padding:12px 18px;overflow:auto;flex:1}
-.doc{border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:10px}
-.doc-top{display:flex;justify-content:space-between;gap:10px;align-items:center}
-.doc-top b{font-weight:600}
-.pill{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;white-space:nowrap}
-.s0{background:var(--redbg);color:var(--red)}
-.s1{background:var(--bluebg);color:var(--blue)}
-.s2{background:var(--tealbg);color:var(--teal)}
-.s3{background:var(--amberbg);color:var(--amber)}
-.doc p{margin:6px 0 0;font-size:12.5px;color:var(--mute)}
-.doc .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.meta{font-size:13px;color:var(--mute);margin:4px 0 12px}
-.meta div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
-.meta div span:last-child{color:var(--ink);text-align:right}
-
-/* reminders view */
-.rem{background:var(--card);border:1px solid var(--line);border-radius:4px;margin-bottom:12px;overflow:hidden}
-.rem-h{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-.rem-h b{font-size:14px}
-.rem-f{padding:10px 14px;font-size:13px;display:grid;grid-template-columns:70px minmax(0,1fr);gap:4px 10px;border-bottom:1px solid var(--line)}
-.rem-f span:nth-child(odd){color:var(--mute)}
-.rem-f .warn{color:var(--red)}
-.rem pre{margin:0;padding:12px 14px;font:13px/1.55 Inter,system-ui,sans-serif;white-space:pre-wrap;background:var(--soft)}
-.rem-a{display:flex;justify-content:flex-end;gap:8px;padding:10px 14px}
-.toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,20px);background:#112036;color:#fff;padding:10px 16px;border-radius:8px;font-size:13.5px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90%;text-align:center}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.demo-note{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:12px}
-.demo-note button{border:0;background:none;color:var(--teal);font-weight:600;padding:0;font-size:13px}
-.mtabs{display:none}
-
-/* positioning */
-.pos{background:var(--navy);color:#fff;margin-top:clamp(56px,8vw,112px)}
-@media(prefers-color-scheme:dark){.pos{background:#060e17}}
-.pos .in{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
-.pos h2{font-size:clamp(28px,3.6vw,44px);font-weight:800;color:#fff}
-.pos h2 span{color:#6fd8c3}
-.pos p{margin:0;color:#c9d5e0;font-size:17px}
-
-/* sections */
-.sec h2{font-size:clamp(30px,3.6vw,44px);font-weight:800;max-width:20em}
-.sec .sub{color:var(--mute);font-size:18px;margin:14px 0 0;max-width:40em}
-.alt{background:var(--soft)}
-
-/* steps */
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:44px;counter-reset:s}
-.step{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;position:relative;counter-increment:s}
-.step::before{content:"0" counter(s);font:800 14px Manrope,sans-serif;color:var(--teal);display:block;margin-bottom:10px;letter-spacing:.05em}
-.step h3{font-size:19px;margin-bottom:8px}
-.step p{margin:0;color:var(--mute);font-size:15px}
-
-/* lifecycle */
-.life{margin-top:48px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px)}
-.life h3{font-size:20px;margin-bottom:6px}
-.life>p{color:var(--mute);margin:0 0 20px;font-size:15px}
-.flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.flow .pill{font-size:14px;padding:6px 14px}
-.flow .arr{color:var(--mute);font-size:18px}
-.flow .or{font-size:13px;color:var(--mute);margin:0 4px}
-
-/* uses */
-.uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:40px}
-.use{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:24px;transition:transform .2s,box-shadow .2s,border-color .2s}
-.use:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:transparent}
-.use .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--teal);margin-bottom:10px}
-.use h3{font-size:21px;margin-bottom:8px}
-.use>p{margin:0 0 14px;color:var(--mute);font-size:15px}
-.tags{display:flex;flex-wrap:wrap;gap:6px}
-.tags span{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--tealbg);color:var(--teal);font-weight:500}
-
-/* calculator */
-.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
-.calc-box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(20px,3vw,32px);box-shadow:var(--shadow)}
-.range{margin-bottom:26px}
-.range label{display:flex;justify-content:space-between;gap:10px;font-weight:600;margin-bottom:10px;font-size:15px}
-.range output{font:800 20px Manrope,sans-serif;color:var(--teal);white-space:nowrap}
-input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:99px;background:var(--line);outline-offset:6px}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--teal);border:4px solid var(--card);box-shadow:0 1px 4px rgba(17,32,54,.4);cursor:pointer}
-input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--teal);border:4px solid var(--card);box-shadow:0 1px 4px rgba(17,32,54,.4);cursor:pointer}
-.res{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid var(--line);padding-top:22px}
-.res div{background:var(--soft);border-radius:12px;padding:14px 16px}
-.res div.goal{background:var(--tealbg)}
-.res b{display:block;font:800 clamp(26px,3vw,34px) Manrope,sans-serif;line-height:1.1}
-.res .goal b{color:var(--teal)}
-.res span{font-size:13.5px;color:var(--mute);display:block;margin-top:4px;line-height:1.4}
-.calc-note{font-size:13px;color:var(--mute);margin:14px 0 0}
-
-/* pilot */
-.pilot{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
-.pilot ol{list-style:none;margin:0;padding:0;counter-reset:p}
-.pilot ol li{counter-increment:p;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;padding:18px 0;border-bottom:1px solid var(--line)}
-.pilot ol li::before{content:counter(p);width:36px;height:36px;border-radius:10px;background:var(--teal);color:#fff;font:700 16px Manrope,sans-serif;display:flex;align-items:center;justify-content:center}
-@media(prefers-color-scheme:dark){.pilot ol li::before{color:#05221c}}
-.pilot ol li b{display:block;font-size:17px}
-.pilot ol li span{color:var(--mute);font-size:15px}
-.incl{list-style:none;margin:26px 0 0;padding:0;display:grid;gap:10px}
-.incl li{position:relative;padding-left:30px;font-size:15.5px}
-.incl li::before{content:"";position:absolute;left:0;top:3px;width:20px;height:20px;border-radius:50%;background:var(--tealbg)}
-.incl li::after{content:"";position:absolute;left:7px;top:7px;width:5px;height:9px;border-right:2px solid var(--teal);border-bottom:2px solid var(--teal);transform:rotate(45deg)}
-
-/* faq */
-.trust{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:40px}
-.tr{border-top:2px solid var(--teal);padding-top:18px}
-.tr h3{font-size:19px;margin-bottom:8px}
-.tr p{margin:0;color:var(--mute);font-size:15px}
-.faq{max-width:820px;margin-top:36px}
-.faq details{border-bottom:1px solid var(--line)}
-.faq summary{list-style:none;cursor:pointer;padding:20px 40px 20px 0;font:700 18px Manrope,sans-serif;position:relative}
-.faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:"";position:absolute;right:8px;top:50%;width:12px;height:12px;border-right:2px solid var(--teal);border-bottom:2px solid var(--teal);transform:translateY(-75%) rotate(45deg);transition:transform .2s}
-.faq details[open] summary::after{transform:translateY(-25%) rotate(-135deg)}
-.faq details p{margin:0 0 20px;color:var(--mute);max-width:44em}
-
-/* end */
-.end{background:var(--teal);color:#fff}
-@media(prefers-color-scheme:dark){.end{background:#0d4d43}}
-.end .in{display:flex;justify-content:space-between;align-items:center;gap:28px;flex-wrap:wrap}
-.end h2{font-size:clamp(30px,3.6vw,44px);font-weight:800;color:#fff}
-.end p{margin:10px 0 0;color:#d9f1ec;font-size:17px}
-.end .links{display:flex;gap:10px 28px;flex-wrap:wrap;margin-top:16px}
-.end .links a{color:#fff;font-weight:600;font-size:18px;overflow-wrap:anywhere}
-.end .btn{background:#fff;color:#112036;border-color:#fff}
-.end .btn:hover{background:#e9f6f3}
-footer{padding:28px max(5vw,16px);font-size:14px;color:var(--mute)}
-footer .in{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
-footer img{height:22px;filter:var(--logo-f);display:block}
-footer a{color:var(--mute)}
-
-/* reveal */
-.rv{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
-.rv.on{opacity:1;transform:none}
-.rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}
-.no-js .rv{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.rv{opacity:1;transform:none;transition:none}.hint .dot{animation:none}.drawer,.kpi strong{transition:none}}
-
-/* responsive */
-@media(max-width:980px){
-  .hero-top,.pos .in,.pilot,.calc{grid-template-columns:minmax(0,1fr)}
-  .video{justify-self:center}
-  .steps{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .uses,.trust{grid-template-columns:minmax(0,1fr)}
-  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media(max-width:760px){
-  .nav nav a:not(.btn){display:none}
-  .app-body{grid-template-columns:minmax(0,1fr);min-height:0}
-  .side{display:none}
-  .mtabs{display:flex;gap:6px;padding:10px 12px 0;background:var(--app-bg)}
-  .mtabs button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px;font-size:14px;font-weight:600;color:var(--mute)}
-  .mtabs button[aria-current=page]{background:#112036;color:#fff;border-color:#112036}
-  .main{padding:14px 12px}
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .kpi{min-height:0}
-  .kpi.k-total{grid-column:1/-1}
-  .t thead{display:none}
-  .t,.t tbody,.t tr,.t td{display:block;width:100%}
-  .t tbody tr{border-bottom:1px solid var(--line);padding:10px 2px}
-  .t td{border:0;padding:1px 0}
-  .t td.c-case{font-weight:600}
-  .t td.c-contact,.t td.c-date{display:inline;color:var(--mute);font-size:13px}
-  .t td.c-contact::after{content:" · "}
-  .drawer{width:100%}
-  .app-head{height:46px;padding:0 14px}
-  .app-title{display:none}
-  .steps{grid-template-columns:minmax(0,1fr)}
-  .res{grid-template-columns:minmax(0,1fr)}
-  .nav img{height:28px}
-}
-</style>
+<link rel="icon" href="/ikona.png">
+<link rel="apple-touch-icon" href="/ikona.png">
+<link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<link rel="stylesheet" href="/styles.css">
 </head>
 <body class="no-js">
 <script>document.body.className=document.body.className.replace('no-js','');</script>
-
 <header id="top"><div class="nav">
-  <a href="#" aria-label="LessChase – na začiatok"><img src="logo.png" alt="LessChase" width="720" height="248"></a>
-  <nav>
-    <a href="#ukazka">Ukážka</a>
-    <a href="#ako">Ako to funguje</a>
-    <a href="#vypocet">Výpočet času</a>
-    <a href="#nasadenie">Nasadenie</a>
-    <a class="btn" href="mailto:lesschasesk@gmail.com?subject=Uk%C3%A1%C5%BEka%20LessChase">Dohodnúť ukážku</a>
+  <a href="/" aria-label="LessChase – úvodná stránka"><img src="/logo.png" alt="LessChase" width="720" height="248"></a>
+  <div class="nav-right">
+  <nav id="site-nav" aria-label="Hlavné menu">
+    <a class="navlink" href="/ukazka/">Ukážka</a>
+    <a class="navlink" href="/ako-to-funguje/">Ako to funguje</a>
+    <a class="navlink" href="/pre-koho/">Pre koho</a>
+    <a class="navlink" href="/vypocet-casu/">Výpočet času</a>
+    <a class="navlink" href="/nasadenie/">Nasadenie</a>
+    <a class="navlink" href="/udaje-a-bezpecnost/">Údaje</a>
+    <a class="navlink" href="/otazky/">Otázky</a>
+    <a class="btn" href="/kontakt/">Dohodnúť ukážku</a>
   </nav>
+  <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="site-nav"><span></span></button>
+  </div>
 </div></header>
 
 <main>
-<section class="band hero" id="ukazka"><div class="in">
+<section class="band hero" id="uvod"><div class="in">
   <div class="hero-top">
     <div class="hero-text">
       <span class="eyebrow rv">Pre účtovné kancelárie, servis a montáž</span>
@@ -344,79 +49,18 @@ footer a{color:var(--mute)}
       <p class="lead">LessChase ukáže, čo od koho ešte chýba a čo je po termíne. Pripraví pripomienku, ktorú len skontrolujete a odošlete.</p>
       <div class="cta">
         <a class="btn" href="mailto:lesschasesk@gmail.com?subject=Uk%C3%A1%C5%BEka%20LessChase">Chcem 20-minútovú ukážku</a>
-        <a class="btn ghost" href="#demo">Vyskúšať ukážku</a>
+        <a class="btn ghost" href="/ukazka/">Vyskúšať ukážku</a>
       </div>
       <p class="contact-line">Napíšte na <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> alebo zavolajte <a href="tel:+421949145104">0949 145 104</a></p>
       </div>
     </div>
     <figure class="video rv d2">
       <div class="video-frame">
-        <video id="promo" src="media/lesschase-video.mp4" poster="media/lesschase-video-nahlad.jpg" width="540" height="960" muted playsinline loop preload="none" controls aria-label="Video: LessChase za 25 sekúnd"></video>
+        <video id="promo" src="/media/lesschase-video.mp4" poster="/media/lesschase-video-nahlad.jpg" width="540" height="960" muted playsinline loop preload="none" controls aria-label="Video: LessChase za 25 sekúnd"></video>
         <button type="button" class="video-play" id="promo-play" aria-label="Prehrať video"><span></span></button>
       </div>
       <figcaption>LessChase za 25 sekúnd</figcaption>
     </figure>
-  </div>
-
-  <div class="demo-wrap rv d3" id="demo">
-    <div class="demo-bar">
-      <div class="seg" role="group" aria-label="Šablóna ukážky">
-        <button type="button" data-tpl="uct" aria-pressed="true">Účtovníctvo</button>
-        <button type="button" data-tpl="srv" aria-pressed="false">Servis a montáž</button>
-      </div>
-      <div class="hint"><span class="dot"></span><span>Kliknite na riadok a potvrďte prijatie podkladu</span></div>
-    </div>
-
-    <div class="app" id="app">
-      <div class="app-title" aria-hidden="true"><i></i><i></i><i></i><span>LessChase</span></div>
-      <div class="app-head"><img src="logo.png" alt="LessChase" width="58" height="20"><b id="firm">Účtovná kancelária Príklad</b></div>
-      <div class="mtabs" role="tablist">
-        <button type="button" data-view="prehlad" aria-current="page">Prehľad</button>
-        <button type="button" data-view="pripomienky">Pripomienky <span class="mcount"></span></button>
-      </div>
-      <div class="app-body">
-        <div class="side" aria-label="Menu aplikácie">
-          <button type="button" data-view="prehlad" aria-current="page">Prehľad</button>
-          <button type="button" data-soon>Prípady</button>
-          <button type="button" data-soon>Kontakty</button>
-          <button type="button" data-soon>Podklady</button>
-          <button type="button" data-view="pripomienky">Pripomienky <span class="badge" hidden></span></button>
-          <button type="button" data-soon>Import</button>
-          <button type="button" data-soon>Šablóny</button>
-          <button type="button" data-soon>Nastavenia</button>
-          <button type="button" class="about" data-soon>O aplikácii</button>
-        </div>
-        <div class="main">
-          <div id="v-prehlad">
-            <div class="view-h"><h3>Prehľad</h3><span class="chip">Dátum kontroly&nbsp; <b id="today"></b></span></div>
-            <div class="kpis">
-              <div class="kpi k-red"><strong id="k1">0</strong><span>Po termíne</span></div>
-              <div class="kpi k-amber"><strong id="k2">0</strong><span>Neúplné údaje</span></div>
-              <div class="kpi k-blue"><strong id="k3">0</strong><span>Chýbajúce podklady</span></div>
-              <div class="kpi k-teal"><strong id="k4">0</strong><span>Treba pripomenúť dnes</span><small id="k4n"></small></div>
-              <div class="kpi k-total"><strong id="k5">0</strong><span>Na riešenie spolu</span></div>
-            </div>
-            <div class="panel">
-              <div class="panel-h"><h4>Na riešenie</h4><button type="button" class="pbtn" id="prep">Pripraviť pripomienky</button></div>
-              <table class="t">
-                <thead><tr><th id="th-case">Prípad</th><th>Kontakt</th><th>Termín</th><th>Dôvody na riešenie</th></tr></thead>
-                <tbody id="rows"></tbody>
-              </table>
-            </div>
-          </div>
-          <div id="v-pripomienky" hidden>
-            <div class="view-h"><h3>Pripomienky</h3><span class="chip" id="remcount"></span></div>
-            <div id="rems"></div>
-          </div>
-        </div>
-      </div>
-      <aside class="drawer" id="drawer" aria-label="Detail prípadu" aria-hidden="true">
-        <div class="drawer-h"><div><h4 id="d-title"></h4><p id="d-sub"></p></div><button type="button" class="x" id="d-close" aria-label="Zavrieť detail">×</button></div>
-        <div class="drawer-b" id="d-body"></div>
-      </aside>
-      <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    </div>
-    <div class="demo-note"><span>Interaktívna ukážka. Firmy, osoby a údaje sú ilustračné.</span><button type="button" id="reset">Obnoviť ukážku</button></div>
   </div>
 </div></section>
 
@@ -425,102 +69,16 @@ footer a{color:var(--mute)}
   <p class="rv d1">Faktúry, výpisy, protokoly aj revízne správy dnes chodia e-mailom, cez WhatsApp aj osobne. Niekto ich musí roztriediť, porovnať so zoznamom a pripomenúť sa tým, ktorí meškajú. Túto opakovanú prácu berie LessChase na seba. Váš účtovný alebo servisný program zostáva tak, ako ho poznáte.</p>
 </div></section>
 
-<section class="band sec" id="ako"><div class="in">
-  <span class="eyebrow rv">Ako to funguje</span>
-  <h2 class="rv">Štyri kroky, ktoré dnes robíte ručne</h2>
-  <p class="sub rv d1">Človek rozhoduje tam, kde je to potrebné. Rutinné porovnávanie a písanie pripomienok robí program.</p>
-  <div class="steps">
-    <div class="step rv"><h3>Nastavíte, čo potrebujete</h3><p>Aké podklady, od koho a do kedy. Šablóny pre účtovníctvo a pre servis a montáž sú pripravené, upravíte ich bez programovania.</p></div>
-    <div class="step rv d1"><h3>Načítate prípady</h3><p>Klientov a obdobia alebo zákazky zadáte ručne alebo ich načítate z Excelu. Každý podklad má svoj stav a históriu.</p></div>
-    <div class="step rv d2"><h3>Program porovná zoznamy</h3><p>Ukáže, čo chýba, čo je po termíne, kde chýba údaj a čomu končí platnosť. Všetko na jednej obrazovke.</p></div>
-    <div class="step rv d3"><h3>Pripomienka je pripravená</h3><p>Konkrétny text s tým, čo chýba, a s termínom. Skontrolujete ho a odošlete zo svojho e-mailu.</p></div>
-  </div>
-  <div class="life rv">
-    <h3>Každý podklad má jasný stav</h3>
-    <p>Keď podklad príde, potvrdíte ho jedným klikom. Keď je nečitateľný alebo neúplný, vrátite ho s dôvodom a ten sa sám objaví v ďalšej pripomienke.</p>
-    <div class="flow">
-      <span class="pill s0">chýba</span><span class="arr" aria-hidden="true">→</span>
-      <span class="pill s1">prijatý</span><span class="arr" aria-hidden="true">→</span>
-      <span class="pill s2">skontrolovaný</span>
-      <span class="or">alebo</span>
-      <span class="pill s3">vrátený s dôvodom</span><span class="arr" aria-hidden="true">→</span><span class="pill s0">znova v pripomienke</span>
-    </div>
-  </div>
-</div></section>
-
-<section class="band sec alt" id="pre-koho"><div class="in">
-  <span class="eyebrow rv">Pre koho</span>
-  <h2 class="rv">Pre firmy, ktoré každý mesiac niečo naháňajú</h2>
-  <p class="sub rv d1">Spoločné majú to isté: podklady od viacerých ľudí, termíny a niekoho, kto to musí ustrážiť.</p>
-  <div class="uses">
-    <div class="use rv"><span class="tag">Šablóna pripravená</span><h3>Účtovné kancelárie</h3><p>Podklady od klientov za každý mesiac. Kto poslal všetko, komu chýba výpis a komu treba napísať ešte dnes.</p><div class="tags"><span>prijaté faktúry</span><span>vydané faktúry</span><span>bankové výpisy</span></div></div>
-    <div class="use rv d1"><span class="tag">Šablóna pripravená</span><h3>Servis a montáž</h3><p>Dokumenty ku každej zákazke. Bez revíznej správy a odovzdávacieho protokolu sa zákazka neuzavrie. Program stráži aj platnosť revízií.</p><div class="tags"><span>revízne správy</span><span>odovzdávacie protokoly</span><span>platnosť revízií</span></div></div>
-    <div class="use rv d2"><span class="tag">Nastavíme cez šablónu</span><h3>Školiace strediská a ďalšie</h3><p>Doklady účastníkov pred kurzom a po ňom. Ten istý program, len iná šablóna s vašimi typmi dokumentov a termínmi.</p><div class="tags"><span>prihlášky</span><span>potvrdenia</span><span>certifikáty</span></div></div>
-  </div>
-</div></section>
-
-<section class="band sec" id="vypocet"><div class="in calc">
-  <div>
-    <span class="eyebrow rv">Výpočet času</span>
-    <h2 class="rv">Koľko času vám dnes zaberá naháňanie podkladov?</h2>
-    <p class="sub rv d1">Zadajte vlastný odhad. Cieľom nasadenia LessChase je vrátiť vám aspoň 80&nbsp;% času, ktorý dnes trávite kontrolou podkladov a písaním pripomienok.</p>
-  </div>
-  <div class="calc-box rv d1">
-    <div class="range">
-      <label for="r1">Počet klientov alebo zákaziek mesačne <output id="o1" for="r1">40</output></label>
-      <input type="range" id="r1" min="5" max="200" step="5" value="40">
-    </div>
-    <div class="range">
-      <label for="r2">Minúty na jedného (kontrola, písanie, telefonovanie) <output id="o2" for="r2">15 min</output></label>
-      <input type="range" id="r2" min="5" max="60" step="5" value="15">
-    </div>
-    <div class="res" aria-live="polite">
-      <div><b id="o3">10 h</b><span>mesačne dnes strávite naháňaním</span></div>
-      <div class="goal"><b id="o4">8 h</b><span>mesačne späť pri cieli 80&nbsp;%</span></div>
-    </div>
-    <p class="calc-note">Výpočet vychádza z vašich čísel. Skutočnú úsporu spolu vyhodnotíme po prvom mesiaci používania.</p>
-  </div>
-</div></section>
-
-<section class="band sec alt" id="nasadenie"><div class="in pilot">
-  <div>
-    <span class="eyebrow rv">Nasadenie</span>
-    <h2 class="rv">Ako prebieha nasadenie</h2>
-    <p class="sub rv d1">Od prvého stretnutia po bežnú prevádzku. Program nastavíme spolu s vami podľa toho, ako dnes pracujete, takže nemusíte meniť zabehnuté postupy.</p>
-    <ul class="incl rv d2">
-      <li>Nastavenie šablóny podľa vašich podkladov a termínov</li>
-      <li>Prenos existujúcich zoznamov z Excelu</li>
-      <li>Zaškolenie pre ľudí, ktorí budú s programom pracovať</li>
-      <li>Podpora e-mailom aj telefonicky</li>
-    </ul>
-  </div>
-  <ol>
-    <li class="rv"><div><b>Úvodné stretnutie, 20 minút</b><span>Ukážeme program a prejdeme si, aké podklady zbierate, od koho a do kedy.</span></div></li>
-    <li class="rv d1"><div><b>Nastavenie na mieru</b><span>Pripravíme šablónu, termíny a texty pripomienok a načítame vašich klientov alebo zákazky.</span></div></li>
-    <li class="rv d2"><div><b>Spustenie</b><span>Program nainštalujeme na váš počítač s Windows a zaškolíme ľudí, ktorí s ním budú pracovať.</span></div></li>
-    <li class="rv d3"><div><b>Vyhodnotenie po prvom mesiaci</b><span>Porovnáme čas strávený kontrolou podkladov pred nasadením a po ňom a doladíme nastavenie.</span></div></li>
-  </ol>
-</div></section>
-
-<section class="band sec" id="udaje"><div class="in">
-  <span class="eyebrow rv">Údaje a bezpečnosť</span>
-  <h2 class="rv">Vaše údaje zostávajú u vás</h2>
-  <p class="sub rv d1">Podklady klientov sú citlivé. LessChase je preto postavený tak, aby ste mali údaje pod vlastnou kontrolou.</p>
-  <div class="trust">
-    <div class="tr rv"><h3>Uložené vo vašom počítači</h3><p>LessChase je aplikácia pre Windows. Údaje o klientoch, zákazkách a podkladoch sú vo vašom počítači, nie na cudzom serveri.</p></div>
-    <div class="tr rv d1"><h3>História každej zmeny</h3><p>Prijatie, kontrola aj vrátenie podkladu sa zapíše s dátumom. Kedykoľvek viete dohľadať, kto čo a kedy dodal.</p></div>
-    <div class="tr rv d2"><h3>Zálohy jedným klikom</h3><p>Zálohu vytvoríte aj obnovíte priamo v nastaveniach. Program ju robí aj sám pred väčšími zmenami, napríklad pred importom.</p></div>
-  </div>
-</div></section>
-
-<section class="band sec alt" id="otazky"><div class="in">
-  <span class="eyebrow rv">Otázky</span>
-  <h2 class="rv">Čo sa nás pýtajú najčastejšie</h2>
-  <div class="faq rv d1">
-    <details><summary>Nahrádza LessChase účtovný alebo servisný program?</summary><p>Nie. LessChase stráži, či prišli všetky podklady, a pripravuje pripomienky. Účtovanie, fakturácia a evidencia zákaziek zostávajú vo vašom doterajšom programe.</p></details>
-    <details><summary>Čo keď klient pošle nečitateľný alebo neúplný doklad?</summary><p>Podklad označíte ako vrátený a napíšete dôvod, napríklad „chýba strana 2“. Dôvod sa automaticky doplní do ďalšej pripomienky pre klienta.</p></details>
-    <details><summary>Musíme všetko prepisovať ručne?</summary><p>Nie. Klientov, zákazky a stav podkladov viete načítať z tabuľky v Exceli (.xlsx). Program pred uložením ukáže, čo načíta a kde chýba údaj.</p></details>
-    <details><summary>Dá sa to použiť aj mimo účtovníctva a servisu?</summary><p>Áno. Program je jeden a líši sa len šablóna: aké podklady sledujete, od koho a do kedy. Novú šablónu nastavíme spolu pri nasadení.</p></details>
+<section class="band sec"><div class="in">
+  <span class="eyebrow rv">LessChase</span>
+  <h2 class="rv">Všetko podstatné na jednom mieste</h2>
+  <div class="teasers">
+    <a class="teaser rv" href="/ukazka/"><h3>Ukážka</h3><p>Interaktívna ukážka aplikácie LessChase: prehľad podkladov, čo chýba, čo je po termíne a pripravené pripomienky.</p><b>Viac →</b></a>
+    <a class="teaser rv d1" href="/ako-to-funguje/"><h3>Ako to funguje</h3><p>Štyri kroky od nastavenia po pripravenú pripomienku a jasný stav každého podkladu.</p><b>Viac →</b></a>
+    <a class="teaser rv d2" href="/pre-koho/"><h3>Pre koho</h3><p>LessChase pre účtovné kancelárie, servis a montáž a ďalšie firmy, ktoré každý mesiac zbierajú podklady.</p><b>Viac →</b></a>
+    <a class="teaser rv" href="/vypocet-casu/"><h3>Výpočet času</h3><p>Spočítajte, koľko času vám zaberá naháňanie podkladov a koľko vám LessChase môže vrátiť.</p><b>Viac →</b></a>
+    <a class="teaser rv d1" href="/nasadenie/"><h3>Nasadenie</h3><p>Od úvodného stretnutia po bežnú prevádzku: nastavenie na mieru, spustenie, zaškolenie a vyhodnotenie.</p><b>Viac →</b></a>
+    <a class="teaser rv d2" href="/udaje-a-bezpecnost/"><h3>Údaje</h3><p>Údaje zostávajú vo vašom počítači, história každej zmeny a zálohy jedným klikom.</p><b>Viac →</b></a>
   </div>
 </div></section>
 
@@ -535,215 +93,10 @@ footer a{color:var(--mute)}
 </main>
 
 <footer><div class="in">
-  <img src="logo.png" alt="LessChase" width="64" height="22">
+  <nav class="foot-nav" aria-label="Odkazy v pätičke"><a href="/ukazka/">Ukážka</a><a href="/ako-to-funguje/">Ako to funguje</a><a href="/pre-koho/">Pre koho</a><a href="/vypocet-casu/">Výpočet času</a><a href="/nasadenie/">Nasadenie</a><a href="/udaje-a-bezpecnost/">Údaje</a><a href="/otazky/">Otázky</a><a href="/kontakt/">Kontakt</a></nav>
+  <img src="/logo.png" alt="LessChase" width="64" height="22">
   <span>© 2026 LessChase · <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> · <a href="tel:+421949145104" style="white-space:nowrap">0949 145 104</a></span>
 </div></footer>
-
-<script>
-(function(){
-  'use strict';
-  var $=function(s,r){return (r||document).querySelector(s)};
-  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
-
-  /* header border */
-  var hdr=$('#top');
-  function onScroll(){hdr.classList.toggle('scrolled',window.scrollY>8)}
-  window.addEventListener('scroll',onScroll,{passive:true});onScroll();
-
-  /* reveal on scroll */
-  var rv=$$('.rv');
-  if('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-    var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('on');io.unobserve(e.target)}})},{rootMargin:'0px 0px -8% 0px',threshold:.08});
-    rv.forEach(function(el){io.observe(el)});
-  } else rv.forEach(function(el){el.classList.add('on')});
-
-  /* promo video: autoplay muted only on larger screens, never on phones or with data saver */
-  var vid=$('#promo'),vbtn=$('#promo-play');
-  if(vid){
-    vid.controls=false;
-    var showBtn=function(){vbtn.hidden=!vid.paused};
-    vid.addEventListener('play',showBtn);vid.addEventListener('pause',showBtn);
-    vid.addEventListener('click',function(){if(!vid.controls)vid.controls=true});
-    vbtn.addEventListener('click',function(){vid.controls=true;vid.preload='auto';var pr=vid.play();if(pr&&pr.catch)pr.catch(function(){})});
-    var saveData=navigator.connection&&navigator.connection.saveData;
-    var big=matchMedia('(min-width: 761px)').matches;
-    var calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if(big&&!calm&&!saveData&&'IntersectionObserver' in window){
-      var vio=new IntersectionObserver(function(es){es.forEach(function(e){
-        if(e.isIntersecting){vid.preload='auto';var pr=vid.play();if(pr&&pr.catch)pr.catch(function(){})}
-        else if(!vid.controls){vid.pause()}
-      })},{threshold:.4});
-      vio.observe(vid);
-    }
-  }
-
-  /* calculator */
-  var r1=$('#r1'),r2=$('#r2');
-  function fmtH(m){var h=m/60;return (h<10?(Math.round(h*10)/10):Math.round(h)).toString().replace('.',',')+' h'}
-  function calc(){
-    var n=+r1.value,m=+r2.value,t=n*m;
-    $('#o1').textContent=n;$('#o2').textContent=m+' min';
-    $('#o3').textContent=fmtH(t);$('#o4').textContent=fmtH(t*0.8);
-    [r1,r2].forEach(function(r){var p=(r.value-r.min)/(r.max-r.min)*100;r.style.background='linear-gradient(90deg,var(--teal) '+p+'%,var(--line) '+p+'%)'});
-  }
-  r1.addEventListener('input',calc);r2.addEventListener('input',calc);calc();
-
-  /* ---------- interactive app demo ---------- */
-  var ST=['chýba','prijatý','skontrolovaný','vrátený'];
-  var DATA={
-    uct:{firm:'Účtovná kancelária Príklad',caseLabel:'Klient a obdobie',today:'12.12.2026',sign:'S pozdravom\nÚčtovná kancelária Príklad',
-      subject:'Podklady k spracovaniu účtovníctva – {pripad}',
-      docs:['Prijaté faktúry','Vydané faktúry','Bankový výpis'],
-      cases:[
-        {t:'Pekáreň Klások – 10/2026',k:'Pekáreň Klások s.r.o.',e:'uctovnictvo@pekaren-klasok.sk',p:'Mgr. Hudáková',due:'15.11.2026',s:[2,0,0]},
-        {t:'Kvetinárstvo Ruža – 11/2026',k:'Kvetinárstvo Ruža s.r.o.',e:'jana.kovacova@ruza-kvety.sk',p:'Mgr. Hudáková',due:'15.12.2026',s:[2,2,0]},
-        {t:'Stolárstvo Hobľa – 11/2026',k:'Stolárstvo Hobľa',e:'hobla@stolarstvo-hobla.sk',p:'Ing. Baran',due:'15.12.2026',s:[2,3,2],ret:{1:'nečitateľný sken, chýbajú strany 2 a 3'}},
-        {t:'Kaviareň Zrnko – 11/2026',k:'Kaviareň Zrnko',e:'',p:'Ing. Baran',due:'15.12.2026',s:[0,2,0]},
-        {t:'Autoservis Mráz – 11/2026',k:'Autoservis Mráz s.r.o.',e:'mraz@autoservis-mraz.sk',p:'Mgr. Hudáková',due:'15.12.2026',s:[1,1,2]},
-        {t:'Nový klient – 11/2026',k:'',e:'',p:'',due:'15.12.2026',s:[0,0,0]},
-        {t:'Elektro Volt – 11/2026',k:'Elektro Volt s.r.o.',e:'volt@elektro-volt.sk',p:'Ing. Baran',due:'15.12.2026',s:[2,2,2]}
-      ]},
-    srv:{firm:'Servis Príklad s.r.o.',caseLabel:'Zákazka',today:'12.12.2026',sign:'S pozdravom\nServis Príklad s.r.o.',
-      subject:'Podklady k prípadu {pripad}',
-      docs:['Revízna správa','Odovzdávací protokol'],
-      cases:[
-        {t:'Servis ventilácie',k:'Iota výroba',e:'udrzba@iota-vyroba.sk',p:'Peter Hrnčiar',due:'05.12.2026',s:[0,0]},
-        {t:'Montáž osvetlenia',k:'Alfa servis',e:'objednavky@alfa-servis.sk',p:'Marek Lipa',due:'10.12.2026',s:[2,0]},
-        {t:'Oprava zásuviek',k:'Epsilon dielňa',e:'dielna@epsilon.sk',p:'',due:'14.12.2026',s:[0,0]},
-        {t:'Kontrola okruhov',k:'Theta kancelárie',e:'recepcia@theta-kancelarie.sk',p:'Peter Hrnčiar',due:'18.12.2026',s:[1,0]},
-        {t:'Revízia kotolne',k:'Beta montáž',e:'beta@beta-montaz.sk',p:'Marek Lipa',due:'30.12.2026',s:[2,2],valid:{0:'20.12.2026'}},
-        {t:'Montáž kamery',k:'',e:'',p:'Marek Lipa',due:'22.12.2026',s:[0,0]},
-        {t:'Výmena rozvádzača',k:'Gama byty',e:'spravca@gama-byty.sk',p:'Peter Hrnčiar',due:'20.11.2026',s:[2,2]}
-      ]}
-  };
-  var tplKey='uct',state=null,view='prehlad',openIdx=null,drafts=[];
-  function clone(o){return JSON.parse(JSON.stringify(o))}
-  function parse(d){var p=d.split('.');return new Date(+p[2],+p[1]-1,+p[0])}
-  function days(a,b){return Math.round((parse(a)-parse(b))/864e5)}
-  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
-
-  function evalCase(c,T){
-    var missing=[],review=[],reasons=[];
-    c.s.forEach(function(st,i){if(st===0||st===3)missing.push(i);else if(st===1)review.push(i)});
-    var late=missing.length&&days(T.today,c.due)>0;
-    if(late)reasons.push({k:'red',m:'Po termíne'});
-    if(!c.k)reasons.push({k:'amber',m:tplKey==='uct'?'Chýba klient':'Chýba klient'});
-    if(tplKey==='srv'&&!c.p)reasons.push({k:'amber',m:'Chýba zodpovedný'});
-    if(missing.length)reasons.push({k:'blue',m:'Chýba podklad: '+missing.map(function(i){return T.docs[i]}).join(', ')});
-    if(review.length)reasons.push({k:'',m:'Čaká na kontrolu: '+review.map(function(i){return T.docs[i]}).join(', ')});
-    if(c.valid){Object.keys(c.valid).forEach(function(i){var dl=days(c.valid[i],T.today);if(dl<=30)reasons.push({k:'amber',m:'Platnosť: '+T.docs[i]+' do '+c.valid[i]})})}
-    var remind=missing.length>0&&days(c.due,T.today)<=7;
-    return {missing:missing,review:review,reasons:reasons,late:late,field:(!c.k||(tplKey==='srv'&&!c.p)),remind:remind};
-  }
-
-  function bump(id,val){var el=$(id);if(el.textContent!==String(val)){el.textContent=val;el.classList.add('bump');setTimeout(function(){el.classList.remove('bump')},250)}}
-
-  function render(flashIdx){
-    var T=state;
-    $('#firm').textContent=T.firm;$('#today').textContent=T.today;$('#th-case').textContent=T.caseLabel==='Zákazka'?'Zákazka':'Prípad';
-    var k1=0,k2=0,k3=0,k4=0,k4n=0,k5=0,html='';
-    T.cases.forEach(function(c,i){
-      var r=evalCase(c,T);c._r=r;
-      if(r.late)k1++;if(r.field)k2++;k3+=r.missing.length;if(r.remind){k4++;if(!c.e)k4n++}
-      if(!r.reasons.length)return;k5++;
-      html+='<tr data-i="'+i+'"'+(flashIdx===i?' class="flash"':'')+' tabindex="0"><td class="c-case">'+esc(c.t)+'</td><td class="c-contact">'+(c.k?esc(c.k):'—')+'</td><td class="c-date'+(r.late?' late':'')+'">'+c.due+'</td><td class="reason">'+r.reasons.map(function(x){return '<span class="r-'+x.k+'">'+esc(x.m)+'</span>'}).join(' · ')+'</td></tr>';
-    });
-    if(!k5)html='<tr><td colspan="4" class="empty"><b>Všetko je vybavené</b>Žiadny prípad nečaká na riešenie.</td></tr>';
-    $('#rows').innerHTML=html;
-    bump('#k1',k1);bump('#k2',k2);bump('#k3',k3);bump('#k4',k4);bump('#k5',k5);
-    $('#k4n').textContent=k4n?'z toho bez e-mailu: '+k4n:'';
-    $('#prep').disabled=!k4;
-    var b=$('.side .badge'),mc=$('.mcount');
-    if(drafts.length){b.hidden=false;b.textContent=drafts.length;mc.textContent='('+drafts.length+')'}else{b.hidden=true;mc.textContent=''}
-    if(openIdx!==null)renderDrawer();
-  }
-
-  function renderDrawer(){
-    var T=state,c=T.cases[openIdx],r=evalCase(c,T);
-    $('#d-title').textContent=c.t;
-    $('#d-sub').textContent=(c.k||'Klient nevyplnený')+' · termín '+c.due;
-    var h='<div class="meta"><div><span>Klient</span><span>'+(c.k?esc(c.k):'<span class="r-amber">doplniť</span>')+'</span></div><div><span>E-mail</span><span>'+(c.e?esc(c.e):'<span class="r-amber">chýba</span>')+'</span></div><div><span>Zodpovedný</span><span>'+(c.p?esc(c.p):'<span class="r-amber">doplniť</span>')+'</span></div></div>';
-    T.docs.forEach(function(d,i){
-      var st=c.s[i],note='';
-      if(st===3&&c.ret&&c.ret[i])note='<p>Dôvod vrátenia: '+esc(c.ret[i])+'</p>';
-      if(c.valid&&c.valid[i])note+='<p>Platná do '+c.valid[i]+'</p>';
-      var acts='';
-      if(st===0||st===3)acts='<button type="button" class="pbtn" data-act="1" data-d="'+i+'">Prijať</button>';
-      else if(st===1)acts='<button type="button" class="pbtn" data-act="2" data-d="'+i+'">Skontrolované</button><button type="button" class="sbtn" data-act="3" data-d="'+i+'">Vrátiť</button>';
-      else acts='<button type="button" class="sbtn" data-act="0" data-d="'+i+'">Späť na chýba</button>';
-      h+='<div class="doc"><div class="doc-top"><b>'+esc(d)+'</b><span class="pill s'+st+'">'+ST[st]+'</span></div>'+note+'<div class="acts">'+acts+'</div></div>';
-    });
-    $('#d-body').innerHTML=h;
-  }
-
-  function openDrawer(i){openIdx=i;renderDrawer();var d=$('#drawer');d.classList.add('open');d.setAttribute('aria-hidden','false');setTimeout(function(){$('#d-close').focus({preventScroll:true})},50)}
-  function closeDrawer(){var i=openIdx;openIdx=null;var d=$('#drawer');d.classList.remove('open');d.setAttribute('aria-hidden','true');var row=$('#rows tr[data-i="'+i+'"]');if(row)row.focus({preventScroll:true})}
-
-  var tt;
-  function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show')},2600)}
-
-  function setView(v){
-    view=v;$('#v-prehlad').hidden=v!=='prehlad';$('#v-pripomienky').hidden=v!=='pripomienky';
-    $$('[data-view]').forEach(function(b){if(b.getAttribute('data-view')===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-    $$('.side [data-soon]').forEach(function(b){b.removeAttribute('aria-current')});
-    if(v==='pripomienky')renderRems();
-  }
-
-  function buildDraft(i){
-    var T=state,c=T.cases[i],r=evalCase(c,T);
-    var lines=r.missing.map(function(d){var l='• '+T.docs[d];if(c.s[d]===3&&c.ret&&c.ret[d])l+=' (dôvod vrátenia: '+c.ret[d]+')';return l});
-    return {i:i,to:c.e,subj:T.subject.replace('{pripad}',c.t),body:'Dobrý deň,\n\nprosíme o doplnenie podkladov k prípadu '+c.t+':\n'+lines.join('\n')+'\n\nTermín: '+c.due+'\n\n'+T.sign,sent:false};
-  }
-
-  function renderRems(){
-    var h='';
-    if(!drafts.length)h='<div class="panel empty"><b>Zatiaľ žiadne koncepty</b>V Prehľade kliknite na „Pripraviť pripomienky“.</div>';
-    drafts.forEach(function(d,n){
-      var c=state.cases[d.i];
-      h+='<div class="rem"><div class="rem-h"><b>'+esc(c.t)+'</b><span class="pill '+(d.sent?'s2':'s1')+'">'+(d.sent?'odovzdaný do e-mailu':'koncept')+'</span></div>'+
-        '<div class="rem-f"><span>Komu</span><span'+(d.to?'':' class="warn"')+'>'+(d.to?esc(d.to):'Doplňte platnú e-mailovú adresu adresáta.')+'</span><span>Predmet</span><span>'+esc(d.subj)+'</span></div>'+
-        '<pre>'+esc(d.body)+'</pre><div class="rem-a"><button type="button" class="pbtn" data-send="'+n+'"'+(d.to&&!d.sent?'':' disabled')+'>Otvoriť v e-maile</button></div></div>';
-    });
-    $('#rems').innerHTML=h;
-    $('#remcount').textContent=drafts.length?(drafts.length+(drafts.length===1?' koncept':drafts.length<5?' koncepty':' konceptov')):'';
-  }
-
-  function load(k){
-    tplKey=k;state=clone(DATA[k]);drafts=[];openIdx=null;$('#toast').classList.remove('show');
-    var d=$('#drawer');d.classList.remove('open');d.setAttribute('aria-hidden','true');
-    $$('.seg button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-tpl')===k?'true':'false')});
-    setView('prehlad');render();
-  }
-
-  $$('.seg button').forEach(function(b){b.addEventListener('click',function(){load(b.getAttribute('data-tpl'))})});
-  $('#reset').addEventListener('click',function(){load(tplKey);toast('Ukážka je obnovená.')});
-  $('#rows').addEventListener('click',function(e){var tr=e.target.closest('tr[data-i]');if(tr)openDrawer(+tr.getAttribute('data-i'))});
-  $('#rows').addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){var tr=e.target.closest('tr[data-i]');if(tr){e.preventDefault();openDrawer(+tr.getAttribute('data-i'))}}});
-  $('#d-close').addEventListener('click',closeDrawer);
-  $('#app').addEventListener('keydown',function(e){if(e.key==='Escape'&&openIdx!==null)closeDrawer()});
-  $('#d-body').addEventListener('click',function(e){
-    var b=e.target.closest('[data-act]');if(!b)return;
-    var c=state.cases[openIdx],d=+b.getAttribute('data-d'),a=+b.getAttribute('data-act');
-    if(a===3){c.ret=c.ret||{};c.ret[d]='neúplný doklad'}
-    c.s[d]=a;
-    var msg={1:'Podklad je prijatý a zapísaný do histórie.',2:'Podklad je skontrolovaný.',3:'Podklad je vrátený. Dôvod pôjde do pripomienky.',0:'Podklad je znova medzi chýbajúcimi.'}[a];
-    var i=openIdx;render(i);toast(msg);
-    if(!evalCase(c,state).reasons.length){setTimeout(function(){if(openIdx===i){closeDrawer();toast('Prípad je vybavený a zmizol zo zoznamu.')}},700)}
-  });
-  $('#prep').addEventListener('click',function(){
-    drafts=[];state.cases.forEach(function(c,i){if(evalCase(c,state).remind)drafts.push(buildDraft(i))});
-    render();setView('pripomienky');toast('Pripravené koncepty: '+drafts.length+'. Skontrolujte ich pred odoslaním.');
-  });
-  $('#rems').addEventListener('click',function(e){
-    var b=e.target.closest('[data-send]');if(!b||b.disabled)return;
-    drafts[+b.getAttribute('data-send')].sent=true;renderRems();
-    toast('V aplikácii sa teraz otvorí koncept vo vašom e-mailovom programe.');
-  });
-  $$('[data-view]').forEach(function(b){b.addEventListener('click',function(){setView(b.getAttribute('data-view'))})});
-  $$('[data-soon]').forEach(function(b){b.addEventListener('click',function(){toast('V ukážke na webe sú dostupné Prehľad a Pripomienky.')})});
-
-  load('uct');
-})();
-</script>
+<script src="/app.js"></script>
 </body>
 </html>
