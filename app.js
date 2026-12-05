@@ -61,15 +61,15 @@
       subject:'Podklady k spracovaniu účtovníctva – {pripad}',
       docs:['Prijaté faktúry','Vydané faktúry','Bankový výpis'],
       cases:[
-        {t:'Pekáreň Klások – 10/2026',k:'Pekáreň Klások s.r.o.',e:'uctovnictvo@pekaren-klasok.sk',p:'Mgr. Hudáková',due:'15.11.2026',s:[2,0,0]},
-        {t:'Kvetinárstvo Ruža – 11/2026',k:'Kvetinárstvo Ruža s.r.o.',e:'jana.kovacova@ruza-kvety.sk',p:'Mgr. Hudáková',due:'15.12.2026',s:[2,2,0]},
+        {t:'Pekáreň Klások – 10/2026',k:'Pekáreň Klások s. r. o.',e:'uctovnictvo@pekaren-klasok.sk',p:'Mgr. Hudáková',due:'15.11.2026',s:[2,0,0]},
+        {t:'Kvetinárstvo Ruža – 11/2026',k:'Kvetinárstvo Ruža s. r. o.',e:'jana.kovacova@ruza-kvety.sk',p:'Mgr. Hudáková',due:'15.12.2026',s:[2,2,0]},
         {t:'Stolárstvo Hobľa – 11/2026',k:'Stolárstvo Hobľa',e:'hobla@stolarstvo-hobla.sk',p:'Ing. Baran',due:'15.12.2026',s:[2,3,2],ret:{1:'nečitateľný sken, chýbajú strany 2 a 3'}},
         {t:'Kaviareň Zrnko – 11/2026',k:'Kaviareň Zrnko',e:'',p:'Ing. Baran',due:'15.12.2026',s:[0,2,0]},
-        {t:'Autoservis Mráz – 11/2026',k:'Autoservis Mráz s.r.o.',e:'mraz@autoservis-mraz.sk',p:'Mgr. Hudáková',due:'15.12.2026',s:[1,1,2]},
+        {t:'Autoservis Mráz – 11/2026',k:'Autoservis Mráz s. r. o.',e:'mraz@autoservis-mraz.sk',p:'Mgr. Hudáková',due:'15.12.2026',s:[1,1,2]},
         {t:'Nový klient – 11/2026',k:'',e:'',p:'',due:'15.12.2026',s:[0,0,0]},
-        {t:'Elektro Volt – 11/2026',k:'Elektro Volt s.r.o.',e:'volt@elektro-volt.sk',p:'Ing. Baran',due:'15.12.2026',s:[2,2,2]}
+        {t:'Elektro Volt – 11/2026',k:'Elektro Volt s. r. o.',e:'volt@elektro-volt.sk',p:'Ing. Baran',due:'15.12.2026',s:[2,2,2]}
       ]},
-    srv:{firm:'Servis Príklad s.r.o.',caseLabel:'Zákazka',today:'12.12.2026',sign:'S pozdravom\nServis Príklad s.r.o.',
+    srv:{firm:'Servis Príklad s. r. o.',caseLabel:'Zákazka',today:'12.12.2026',sign:'S pozdravom\nServis Príklad s. r. o.',
       subject:'Podklady k prípadu {pripad}',
       docs:['Revízna správa','Odovzdávací protokol'],
       cases:[
@@ -135,8 +135,8 @@
       if(c.valid&&c.valid[i])note+='<p>Platná do '+c.valid[i]+'</p>';
       var acts='';
       if(st===0||st===3)acts='<button type="button" class="pbtn" data-act="1" data-d="'+i+'">Prijať</button>';
-      else if(st===1)acts='<button type="button" class="pbtn" data-act="2" data-d="'+i+'">Skontrolované</button><button type="button" class="sbtn" data-act="3" data-d="'+i+'">Vrátiť</button>';
-      else acts='<button type="button" class="sbtn" data-act="0" data-d="'+i+'">Späť na chýba</button>';
+      else if(st===1)acts='<button type="button" class="pbtn" data-act="2" data-d="'+i+'">Skontrolovať</button><button type="button" class="sbtn" data-act="3" data-d="'+i+'">Vrátiť</button>';
+      else acts='<button type="button" class="sbtn" data-act="0" data-d="'+i+'">Označiť ako chýbajúci</button>';
       h+='<div class="doc"><div class="doc-top"><b>'+esc(d)+'</b><span class="pill s'+st+'">'+ST[st]+'</span></div>'+note+'<div class="acts">'+acts+'</div></div>';
     });
     $('#d-body').innerHTML=h;
@@ -166,7 +166,7 @@
     if(!drafts.length)h='<div class="panel empty"><b>Zatiaľ žiadne koncepty</b>V Prehľade kliknite na „Pripraviť pripomienky“.</div>';
     drafts.forEach(function(d,n){
       var c=state.cases[d.i];
-      h+='<div class="rem"><div class="rem-h"><b>'+esc(c.t)+'</b><span class="pill '+(d.sent?'s2':'s1')+'">'+(d.sent?'odovzdaný do e-mailu':'koncept')+'</span></div>'+
+      h+='<div class="rem"><div class="rem-h"><b>'+esc(c.t)+'</b><span class="pill '+(d.sent?'s2':'s1')+'">'+(d.sent?'otvorený v e-maile':'koncept')+'</span></div>'+
         '<div class="rem-f"><span>Komu</span><span'+(d.to?'':' class="warn"')+'>'+(d.to?esc(d.to):'Doplňte platnú e-mailovú adresu adresáta.')+'</span><span>Predmet</span><span>'+esc(d.subj)+'</span></div>'+
         '<pre>'+esc(d.body)+'</pre><div class="rem-a"><button type="button" class="pbtn" data-send="'+n+'"'+(d.to&&!d.sent?'':' disabled')+'>Otvoriť v e-maile</button></div></div>';
     });
