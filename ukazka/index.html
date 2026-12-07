@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Vyskúšajte si LessChase – interaktívna ukážka</title>
+<title>Interaktívna ukážka aplikácie – LessChase</title>
 <meta name="description" content="Interaktívna ukážka aplikácie: prehľad podkladov, chýbajúce doklady, zmeškané termíny a pripravené pripomienky.">
 <link rel="canonical" href="https://lesschase.sk/ukazka/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="sk_SK">
 <meta property="og:url" content="https://lesschase.sk/ukazka/">
-<meta property="og:title" content="Vyskúšajte si LessChase – interaktívna ukážka">
-<meta property="og:description" content="Nenahrádza váš účtovný program. Stráži, čo do neho ešte neprišlo.">
-<meta property="og:image" content="https://lesschase.sk/logo.png">
+<meta property="og:title" content="Interaktívna ukážka aplikácie – LessChase">
+<meta property="og:description" content="Interaktívna ukážka aplikácie: prehľad podkladov, chýbajúce doklady, zmeškané termíny a pripravené pripomienky.">
+<meta property="og:site_name" content="LessChase">
+<meta property="og:image" content="https://lesschase.sk/media/lesschase-og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="LessChase – Menej urgovania. Podklady pod kontrolou.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#112036">
 <link rel="icon" href="/ikona.png">
 <link rel="apple-touch-icon" href="/ikona.png">
@@ -23,7 +28,7 @@
 <body class="no-js">
 <script>document.body.className=document.body.className.replace('no-js','');</script>
 <header id="top"><div class="nav">
-  <a href="/" aria-label="LessChase – úvodná stránka"><img src="/logo.png" alt="LessChase" width="720" height="248"></a>
+  <a href="/" aria-label="LessChase – úvodná stránka"><img src="/logo-web.png" alt="LessChase" width="93" height="32"></a>
   <div class="nav-right">
   <nav id="site-nav" aria-label="Hlavné menu">
     <a class="navlink" href="/ukazka/" aria-current="page">Ukážka</a>
@@ -31,7 +36,7 @@
     <a class="navlink" href="/pre-koho/">Pre koho</a>
     <a class="navlink" href="/vypocet-casu/">Výpočet času</a>
     <a class="navlink" href="/nasadenie/">Nasadenie</a>
-    <a class="navlink" href="/udaje-a-bezpecnost/">Údaje</a>
+    <a class="navlink" href="/udaje-a-bezpecnost/">Bezpečnosť</a>
     <a class="navlink" href="/otazky/">Otázky</a>
     <a class="btn" href="/kontakt/">Dohodnúť ukážku</a>
   </nav>
@@ -43,7 +48,7 @@
 <section class="band sec page-top" id="ukazka"><div class="in">
   <span class="eyebrow rv">Ukážka</span>
   <h1 class="rv">Vyskúšajte si LessChase</h1>
-  <p class="sub rv d1">Takto vyzerá prehľad v&nbsp;aplikácii. Kliknite na riadok, potvrďte prijatie podkladu a&nbsp;pripravte pripomienky. Čísla sa prepočítajú rovnako ako v&nbsp;programe.</p>
+  <p class="sub rv d1">Takto vyzerá prehľad v&nbsp;aplikácii. Kliknite na riadok, potvrďte prijatie podkladu a&nbsp;pripravte pripomienky. Čísla sa prepočítajú podľa rovnakých pravidiel ako v&nbsp;programe.</p>
   <div class="demo-wrap rv d2" id="demo">
     <div class="demo-bar">
       <div class="seg" role="group" aria-label="Šablóna ukážky">
@@ -55,7 +60,7 @@
 
     <div class="app" id="app">
       <div class="app-title" aria-hidden="true"><i></i><i></i><i></i><span>LessChase</span></div>
-      <div class="app-head"><img src="/logo.png" alt="LessChase" width="58" height="20"><b id="firm">Účtovná kancelária Príklad</b></div>
+      <div class="app-head"><img src="/logo-web.png" alt="LessChase" width="58" height="20"><b id="firm">Účtovná kancelária Príklad</b></div>
       <div class="mtabs" role="tablist">
         <button type="button" data-view="prehlad" aria-current="page">Prehľad</button>
         <button type="button" data-view="pripomienky">Pripomienky <span class="mcount"></span></button>
@@ -74,7 +79,7 @@
         </div>
         <div class="main">
           <div id="v-prehlad">
-            <div class="view-h"><h3>Prehľad</h3><span class="chip">Dátum kontroly&nbsp; <b id="today"></b></span></div>
+            <div class="view-h"><h2>Prehľad</h2><span class="chip">Dátum kontroly&nbsp; <b id="today"></b></span></div>
             <div class="kpis">
               <div class="kpi k-red"><strong id="k1">0</strong><span>Po termíne</span></div>
               <div class="kpi k-amber"><strong id="k2">0</strong><span>Neúplné údaje</span></div>
@@ -83,7 +88,7 @@
               <div class="kpi k-total"><strong id="k5">0</strong><span>Na riešenie spolu</span></div>
             </div>
             <div class="panel">
-              <div class="panel-h"><h4>Na riešenie</h4><button type="button" class="pbtn" id="prep">Pripraviť pripomienky</button></div>
+              <div class="panel-h"><h3>Na riešenie</h3><button type="button" class="pbtn" id="prep">Pripraviť pripomienky</button></div>
               <table class="t">
                 <thead><tr><th id="th-case">Prípad</th><th>Kontakt</th><th>Termín</th><th>Dôvody na riešenie</th></tr></thead>
                 <tbody id="rows"></tbody>
@@ -91,7 +96,7 @@
             </div>
           </div>
           <div id="v-pripomienky" hidden>
-            <div class="view-h"><h3>Pripomienky</h3><span class="chip" id="remcount"></span></div>
+            <div class="view-h"><h2>Pripomienky</h2><span class="chip" id="remcount"></span></div>
             <div id="rems"></div>
           </div>
         </div>
@@ -102,7 +107,7 @@
       </aside>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </div>
-    <div class="demo-note"><span>Interaktívna ukážka. Firmy, osoby a&nbsp;údaje sú ilustračné.</span><button type="button" id="reset">Obnoviť ukážku</button></div>
+    <div class="demo-note"><span>Interaktívna ukážka priamo v&nbsp;prehliadači, nič sa neukladá ani neodosiela. Firmy, osoby a&nbsp;údaje sú ilustračné.</span><button type="button" id="reset">Obnoviť ukážku</button></div>
   </div>
   <div class="next"><a href="/"><span>Späť</span>← Úvod</a><a href="/ako-to-funguje/" style="text-align:right"><span>Ďalej</span>Ako to funguje →</a></div>
 </div></section>
@@ -110,17 +115,17 @@
 <section class="band end" id="kontakt"><div class="in">
   <div>
     <h2 class="rv">Pozrite si LessChase na vlastné oči</h2>
-    <p class="rv d1">Napíšte nám alebo zavolajte, ktorý proces vás najviac zdržiava. Navrhneme termín ukážky, ktorý vám bude vyhovovať.</p>
+    <p class="rv d1">Napíšte nám alebo zavolajte, aké podklady zbierate a&nbsp;čo vás najviac zdržiava. Navrhneme termín 20-minútovej online ukážky, ktorý vám bude vyhovovať.</p>
     <div class="links rv d2"><a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a><a href="tel:+421949145104">0949 145 104</a></div>
   </div>
-  <a class="btn rv d2" href="mailto:lesschasesk@gmail.com?subject=Uk%C3%A1%C5%BEka%20LessChase">Dohodnúť ukážku</a>
+  <a class="btn rv d2" href="mailto:lesschasesk@gmail.com?subject=Uk%C3%A1%C5%BEka%20LessChase&amp;body=Dobr%C3%BD%20de%C5%88%2C%0A%0Am%C3%A1m%20z%C3%A1ujem%20o%2020-min%C3%BAtov%C3%BA%20uk%C3%A1%C5%BEku%20LessChase.%0A%0AFirma%3A%0AOblas%C5%A5%20(%C3%BA%C4%8Dtovn%C3%ADctvo%2C%20servis%2C%20in%C3%A9)%3A%0APribli%C5%BEn%C3%BD%20po%C4%8Det%20klientov%20alebo%20z%C3%A1kaziek%20mesa%C4%8Dne%3A%0ATelef%C3%B3n%3A%0AVyhovuj%C3%BAci%20term%C3%ADn%3A%0A">Napísať e-mail</a>
 </div></section>
 </main>
 
 <footer><div class="in">
-  <nav class="foot-nav" aria-label="Odkazy v pätičke"><a href="/ukazka/">Ukážka</a><a href="/ako-to-funguje/">Ako to funguje</a><a href="/pre-koho/">Pre koho</a><a href="/vypocet-casu/">Výpočet času</a><a href="/nasadenie/">Nasadenie</a><a href="/udaje-a-bezpecnost/">Údaje</a><a href="/otazky/">Otázky</a><a href="/kontakt/">Kontakt</a></nav>
-  <img src="/logo.png" alt="LessChase" width="64" height="22">
-  <span>© 2026 LessChase · <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> · <a href="tel:+421949145104" style="white-space:nowrap">0949 145 104</a></span>
+  <nav class="foot-nav" aria-label="Odkazy v pätičke"><a href="/ukazka/">Ukážka</a><a href="/ako-to-funguje/">Ako to funguje</a><a href="/pre-koho/">Pre koho</a><a href="/vypocet-casu/">Výpočet času</a><a href="/nasadenie/">Nasadenie</a><a href="/udaje-a-bezpecnost/">Bezpečnosť údajov</a><a href="/otazky/">Otázky</a><a href="/kontakt/">Kontakt</a><a href="/sukromie/">Ochrana súkromia</a></nav>
+  <img src="/logo-web.png" alt="LessChase" width="64" height="22" loading="lazy">
+  <span>© 2026 LessChase · Alex Novákov · <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> · <a href="tel:+421949145104" style="white-space:nowrap">0949 145 104</a></span>
 </div></footer>
 <script src="/app.js"></script>
 </body>

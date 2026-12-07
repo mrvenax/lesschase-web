@@ -42,16 +42,23 @@
 
   /* calculator */
   if(document.getElementById('r1')){
-  var r1=$('#r1'),r2=$('#r2');
-  function fmtH(m){var h=m/60;return (h<10?(Math.round(h*10)/10):Math.round(h)).toString().replace('.',',')+' h'}
+  var r1=$('#r1'),r2=$('#r2'),r3=$('#r3');
+  function fmtH(m){m=Math.round(m);if(m<60)return m+' min';var h=m/60;return (h<10?(Math.round(h*10)/10):Math.round(h)).toString().replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0')+' h'}
   function calc(){
-    var n=+r1.value,m=+r2.value,t=n*m;
+    var n=+r1.value,m=+r2.value,p=r3?+r3.value:80,t=n*m,save=t*p/100;
     $('#o1').textContent=n;$('#o2').textContent=m+' min';
-    $('#o3').textContent=fmtH(t);$('#o4').textContent=fmtH(t*0.8);
-    [r1,r2].forEach(function(r){var p=(r.value-r.min)/(r.max-r.min)*100;r.style.background='linear-gradient(90deg,var(--teal) '+p+'%,var(--line) '+p+'%)'});
+    if(r3){$('#o5').textContent=p+' %';$('#o4t').textContent='odhad ušetreného času mesačne pri úspore '+p+'\u00a0%';$('#o6').textContent=fmtH(save*12)}
+    $('#o3').textContent=fmtH(t);$('#o4').textContent=fmtH(save);
+    [r1,r2,r3].forEach(function(r){if(!r)return;var q=(r.value-r.min)/(r.max-r.min)*100;r.style.background='linear-gradient(90deg,var(--teal) '+q+'%,var(--line) '+q+'%)'});
   }
-  r1.addEventListener('input',calc);r2.addEventListener('input',calc);calc();
+  [r1,r2,r3].forEach(function(r){if(r)r.addEventListener('input',calc)});calc();
   }
+
+  /* copy e-mail */
+  $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){
+    var v=b.getAttribute('data-copy'),done=function(){var o=b.textContent;b.textContent='Skopírované';setTimeout(function(){b.textContent=o},1800)};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(done,function(){});
+  })});
 
   /* ---------- interactive app demo ---------- */
   if(document.getElementById('app')){
