@@ -10,12 +10,15 @@ jobs:
   migrate:
     runs-on: ubuntu-latest
     env:
-      DB: ${{ secrets.LESSCHASE_DB_URL }}
+      LESSCHASE_DB_PASSWORD: ${{ secrets.LESSCHASE_DB_PASSWORD }}
+      LESSCHASE_DB_HOST: aws-1-eu-central-1.pooler.supabase.com
+      LESSCHASE_DB_USER: postgres.pdqjvepokdrioyuyxivp
     steps:
       - uses: actions/checkout@v4
       - name: Spustiť nové migrácie
         run: |
-          if [ -z "$DB" ]; then echo "Chýba LESSCHASE_DB_URL, preskakujem."; exit 0; fi
+          if [ -z "$LESSCHASE_DB_PASSWORD" ]; then echo "Chýba LESSCHASE_DB_PASSWORD, preskakujem."; exit 0; fi
+          DB=$(python3 -c "import os,urllib.parse as u;print('postgresql://%s:%s@%s:5432/postgres?sslmode=require'%(os.environ['LESSCHASE_DB_USER'],u.quote(os.environ['LESSCHASE_DB_PASSWORD'].strip(),safe=''),os.environ['LESSCHASE_DB_HOST']))")
           sudo apt-get install -y -qq postgresql-client >/dev/null
           psql "$DB" -v ON_ERROR_STOP=1 -qc "create table if not exists public.app_migrations(name text primary key, applied_at timestamptz not null default now()); revoke all on public.app_migrations from anon, authenticated; alter table public.app_migrations enable row level security;"
           for f in supabase/migrations/*.sql; do

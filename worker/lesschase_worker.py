@@ -22,6 +22,7 @@ import io
 import json
 import mimetypes
 import os
+import urllib.parse
 import re
 import smtplib
 import ssl
@@ -488,7 +489,8 @@ class Worker:
 
 
 def main():
-    url = os.environ["LESSCHASE_DB_URL"]
+    url = os.environ.get("LESSCHASE_DB_URL") or "postgresql://%s:%s@%s:5432/postgres?sslmode=require" % (
+        os.environ["LESSCHASE_DB_USER"], urllib.parse.quote(os.environ["LESSCHASE_DB_PASSWORD"].strip(), safe=""), os.environ["LESSCHASE_DB_HOST"])
     db = psycopg.connect(url, autocommit=True, prepare_threshold=None)
     db.execute("select set_config('request.jwt.claim.role','service_role',false)")
     if os.environ.get("LESSCHASE_LOCAL_STORAGE"):
