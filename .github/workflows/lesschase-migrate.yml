@@ -1,0 +1,28 @@
+name: LessChase – aktualizácia databázy
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      DB: ${{ secrets.LESSCHASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Spustiť nové migrácie
+        run: |
+          if [ -z "$DB" ]; then echo "Chýba LESSCHASE_DB_URL, preskakujem."; exit 0; fi
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql "$DB" -v ON_ERROR_STOP=1 -qc "create table if not exists public.app_migrations(name text primary key, applied_at timestamptz not null default now()); revoke all on public.app_migrations from anon, authenticated; alter table public.app_migrations enable row level security;"
+          for f in supabase/migrations/*.sql; do
+            n=$(basename "$f")
+            done=$(psql "$DB" -tAc "select 1 from public.app_migrations where name='$n'")
+            if [ "$done" = "1" ]; then echo "už je: $n"; continue; fi
+            echo "spúšťam: $n"
+            psql "$DB" -v ON_ERROR_STOP=1 --single-transaction -f "$f"
+            psql "$DB" -v ON_ERROR_STOP=1 -qc "insert into public.app_migrations(name) values ('$n')"
+          done

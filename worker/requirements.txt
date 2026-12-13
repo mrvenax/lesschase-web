@@ -1,0 +1,4 @@
+psycopg[binary]==3.3.10
+pypdf==7.3.1
+requests==2.34.2
+anthropic==2.20.0
