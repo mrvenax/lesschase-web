@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Nahrať doklady – LessChase</title>
+<link rel="icon" href="../../ikona.png">
+<link rel="stylesheet" href="../../fonts/fonts.css">
+<link rel="stylesheet" href="../styles.css?v=1">
+<style>
+.drop{display:grid;place-items:center;text-align:center;gap:8px;padding:30px 16px;border:2px dashed var(--ln2);border-radius:16px;cursor:pointer;transition:border-color .2s,background .2s}
+.drop:hover,.drop.on{border-color:var(--tl);background:color-mix(in srgb,var(--tl) 8%,transparent)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.fl{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:14px}
+.fl li{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:var(--gl2)}
+.fl li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ok{color:var(--tl);font-weight:600}.bad{color:var(--cor);font-weight:600}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"><div class="orb o1"></div><div class="orb o2"></div><div class="grid"></div></div>
+<div class="login"><section class="panel lbox" id="box"><div class="loading" style="min-height:200px"><span class="spin" aria-label="Načítava sa"></span></div></section></div>
+<script src="../config.js?v=1"></script>
+<script src="../vendor/supabase-2.120.0.js"></script>
+<script>
+(() => {
+const box = document.getElementById('box');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LOGO = '<div class="brand"><svg viewBox="0 0 64 58" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2ee6c2"/><stop offset="1" stop-color="#037161"/></linearGradient></defs><path d="M6 2h8a4 4 0 0 1 4 4v36h40l-6 10H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="url(#lg)"/><path d="M24 8h30l-5 8H24z M24 20h34l-5 8H24z M24 32h38l-5 8H24z" fill="url(#lg)" opacity=".9"/></svg><span>LessChase</span></div>';
+const show = h => box.innerHTML = LOGO + h;
+const token = new URLSearchParams(location.search).get('t') || '';
+const CFG = window.LC_CONFIG || {};
+if (!CFG.url || !CFG.key || !window.supabase) return show('<h1>Odkaz zatiaľ nefunguje</h1><p>Skúste to prosím neskôr.</p>');
+if (!/^[a-f0-9]{16,64}$/.test(token)) return show('<h1>Neplatný odkaz</h1><p>Odkaz je neúplný. Skopírujte ho prosím celý z e-mailu od vašej účtovníčky.</p>');
+const sb = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+const safe = n => n.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.\-]+/g, '_').slice(-80) || 'subor';
+let info;
+(async () => {
+ const r = await sb.rpc('public_upload_info', { p_token: token });
+ if (r.error || !r.data || !r.data.length) return show('<h1>Odkaz už neplatí</h1><p>Požiadajte svoju účtovnú kanceláriu o nový odkaz.</p>');
+ info = r.data[0];
+ show(`<h1>Nahrať doklady</h1><p>Pre <b>${esc(info.office_name)}</b><br>za klienta ${esc(info.client_name)}</p>
+ <form id="f"><label class="drop" id="drop">${'<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 20h16"/></svg>'}<b>Vyberte súbory alebo odfoťte doklad</b><small style="color:var(--mut)">PDF, fotky, XML · najviac 25 MB na súbor</small><input type="file" id="files" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.webp,.xml,.isdoc,.csv,.xlsx,.xls,.doc,.docx,.zip,.txt,image/*"></label>
+ <ul class="fl" id="fl"></ul>
+ <label class="f">Poznámka pre účtovníčku (nepovinné)<textarea class="in" id="note" style="min-height:70px" maxlength="500" placeholder="napr. bločky za november"></textarea></label>
+ <button class="btn pri" type="submit" id="go" disabled>Odoslať doklady</button></form>
+ <div class="lfoot">Súbory sa prenášajú šifrovane a uvidí ich len vaša účtovná kancelária.</div>`);
+ const inp = document.getElementById('files'), fl = document.getElementById('fl'), go = document.getElementById('go'), drop = document.getElementById('drop');
+ let files = [];
+ const draw = () => { fl.innerHTML = files.map((f, i) => `<li data-i="${i}"><span>${esc(f.name)}</span><small>${f.size > 26214400 ? '<span class="bad">príliš veľký</span>' : Math.max(1, Math.round(f.size / 1024)) + ' kB'}</small></li>`).join(''); go.disabled = !files.some(f => f.size <= 26214400); };
+ inp.addEventListener('change', () => { files = files.concat([...inp.files]); inp.value = ''; draw(); });
+ ['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
+ ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
+ drop.addEventListener('drop', e => { files = files.concat([...e.dataTransfer.files]); draw(); });
+ document.getElementById('f').addEventListener('submit', async e => {
+  e.preventDefault(); go.disabled = true; go.innerHTML = '<span class="spin" style="width:18px;height:18px"></span> Odosiela sa…';
+  const note = document.getElementById('note').value.trim(); let ok = 0, bad = 0;
+  for (let i = 0; i < files.length; i++) {
+   const f = files[i], li = fl.querySelector(`[data-i="${i}"] small`);
+   if (f.size > 26214400) { bad++; continue; }
+   const path = `${info.office_id}/odkaz/${token}/${Date.now()}-${i}-${safe(f.name)}`;
+   const u = await sb.storage.from('doklady').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+   let err = u.error;
+   if (!err) { const r = await sb.rpc('public_upload_register', { p_token: token, p_path: path, p_filename: f.name, p_mime: f.type || '', p_size: f.size, p_note: note }); err = r.error; }
+   if (err) { bad++; li.innerHTML = '<span class="bad">neodoslané</span>'; } else { ok++; li.innerHTML = '<span class="ok">odoslané</span>'; }
+  }
+  if (!bad) show(`<h1>Ďakujeme</h1><p>Odoslané súbory: ${ok}. Vaša účtovná kancelária ich už vidí.</p><button class="btn" onclick="location.reload()">Nahrať ďalšie</button>`);
+  else { go.disabled = false; go.textContent = 'Skúsiť znova'; files = files.filter((f, i) => fl.querySelector(`[data-i="${i}"] .bad`)); draw();
+   fl.insertAdjacentHTML('beforebegin', `<div class="err-box" role="alert">${bad} súbor${bad > 1 ? 'y' : ''} sa nepodarilo odoslať. Skontrolujte pripojenie a skúste znova.</div>`); }
+ });
+})();
+})();
+</script>
+</body>
+</html>
