@@ -107,7 +107,7 @@ def env(tmp_path, monkeypatch):
         admin.execute(f"create database {dbname}")
     url = PG.rsplit("/", 1)[0] + "/" + dbname
     db = psycopg.connect(url, autocommit=True)
-    for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql"):
+    for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql"):
         db.execute(open(os.path.join(ROOT, f), encoding="utf-8").read())
     db.execute("grant select, insert, update, delete on all tables in schema public to service_role")
     uid = "00000000-0000-0000-0000-00000000000a"
@@ -139,8 +139,8 @@ def env(tmp_path, monkeypatch):
         admin.execute(f"drop database {dbname} with (force)")
 
 
-def run(env, now):
-    W.Worker(env["db"], env["storage"], None, today=now.date(), now=now).run()
+def run(env, now, ai=None):
+    W.Worker(env["db"], env["storage"], ai, today=now.date(), now=now).run()
 
 
 def test_helpers():
@@ -192,7 +192,8 @@ def test_mail_intake_classify_and_reminders(env):
     assert [s[0] for s in sent] == ["Kvetinárstvo Margaréta"]
     assert sent[0][1] == "odoslana"
     assert "prijaté faktúry" in sent[0][2] and "15. 12. 2026" in sent[0][2]
-    assert len(FakeSMTP.sent) == 1 and FakeSMTP.sent[0]["To"] == "margareta.kvety@gmail.com"
+    to_clients = [m for m in FakeSMTP.sent if not m["Subject"].startswith("LessChase:")]
+    assert len(to_clients) == 1 and to_clients[0]["To"] == "margareta.kvety@gmail.com"
     # v ten istý deň druhá urgencia nevznikne
     run(env, datetime(2026, 12, 10, 9, 0, tzinfo=TZ))
     assert db.execute("select count(*) from reminders").fetchone()[0] == 1
@@ -219,3 +220,164 @@ def test_upload_link_item_gets_classified(env):
     run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ))
     r = db.execute("select status, d.key, period from inbox i join doc_types d on d.id=i.doc_type_id").fetchone()
     assert r == ("priradene", "pk", "2026-11")
+
+
+def text_mail(frm, subject, body, reply=True):
+    m = EmailMessage()
+    m["From"] = frm
+    m["To"] = "kancelaria@test.sk"
+    m["Subject"] = subject
+    m["Message-ID"] = f"<{uuid.uuid4()}@test>"
+    m["Date"] = "Wed, 09 Dec 2026 10:00:00 +0100"
+    m.set_content(body + ("\n\nDňa 8. 12. 2026 Kancelária napísal(a):\n> Dobrý deň, chýba nám výpis" if reply else ""))
+    return m.as_bytes()
+
+
+class FakeAI:
+    provider, model = "fake", "fake"
+
+    def __init__(self, doc=None, msg=None, down=False):
+        self.doc, self.msg, self.down, self.calls = doc, msg or {}, down, []
+
+    def read_document(self, data, mime, filename, types, handbook=()):
+        self.calls.append(("doc", filename, list(handbook)))
+        if self.down:
+            raise W.ailib.AIUnavailable("429")
+        return self.doc
+
+    def read_message(self, text, subject, client_name, missing, types, today, handbook=()):
+        self.calls.append(("msg", text, missing))
+        for k, v in self.msg.items():
+            if k in text:
+                return v
+        return None
+
+
+def msg_res(intent, promised="", not_needed=(), needs=False, q="", summary="Klient odpísal."):
+    return {"intent": intent, "promised_date": promised, "not_needed": list(not_needed), "summary": summary,
+            "needs_office": needs, "question_for_office": q}
+
+
+def test_client_replies_are_understood_and_acted_on(env):
+    # databázové funkcie počítajú s dnešným dátumom servera, preto test beží „dnes“
+    from datetime import time as dtime
+    db = env["db"]
+    today = date.today()
+    promised = today + __import__("datetime").timedelta(days=3)
+    period = default_period(today)
+    db.execute("update offices set reminder_start_days=28 where id=%s", (env["office"],))
+    ai = FakeAI(msg={
+        "v piatok": msg_res("slubuje_poslat", promised.isoformat(), summary="Výpis pošle v piatok."),
+        "nemám": msg_res("netreba", not_needed=["pk"], summary="Tento mesiac nemal pokladničné doklady."),
+        "faktúru za služby": msg_res("otazka", needs=True, q="Má poslať aj zálohovú faktúru?", summary="Pýta sa na zálohovú faktúru."),
+    })
+    FakeIMAP.messages = [
+        text_mail("uctovnictvo@novakstavby.sk", "Re: Podklady", "Dobrý deň, výpis pošlem v piatok."),
+        text_mail("margareta.kvety@gmail.com", "Re: Podklady", "Pokladňu tento mesiac nemám, nič som nepredávala v hotovosti."),
+        text_mail("margareta.kvety@gmail.com", "otázka", "Mám poslať aj zálohovú faktúru za služby?", reply=False),
+        text_mail("niekto@cudzi.sk", "Ponuka", "Kúpte si náš produkt."),
+    ]
+    db.execute("select public.ensure_period(%s,%s)", (env["office"], period))
+    run(env, datetime.combine(today, dtime(9, 0), tzinfo=TZ), ai)
+    # cudzí odosielateľ bez prílohy sa vôbec nezapíše
+    assert db.execute("select count(*) from inbox").fetchone()[0] == 3
+    assert db.execute("select count(*) from inbox where processed").fetchone()[0] == 3
+    assert db.execute("select count(*) from inbox where kind='sprava' and status='ignorovane'").fetchone()[0] == 3
+    # citovaná pôvodná správa sa AI neposiela
+    assert all("chýba nám výpis" not in c[1] for c in ai.calls)
+    paused = db.execute("select reminders_paused_until from clients where id=%s", (env["novak"],)).fetchone()[0]
+    assert paused == promised
+    pk = db.execute("select r.status from requirements r join doc_types d on d.id=r.doc_type_id where client_id=%s and d.key='pk' and period=%s",
+                    (env["kvety"], period)).fetchone()[0]
+    assert pk == "netreba"
+    qs = db.execute("select kind, text from questions").fetchall()
+    assert len(qs) == 1 and qs[0][0] == "sprava" and "zálohovú" in qs[0][1]
+    chat = [r[0] for r in db.execute("select content from chat_messages order by created_at").fetchall()]
+    assert any(f"pozastavil do {promised.day}. {promised.month}." in c for c in chat)
+    # pozastavený klient nedostane urgenciu, druhý áno
+    names = [r[0] for r in db.execute("select c.name from reminders r join clients c on c.id=r.client_id").fetchall()]
+    assert names == ["Kvetinárstvo Margaréta"]
+    body = db.execute("select body from reminders").fetchone()[0]
+    assert "pokladničné" not in body  # netreba sa už neurguje
+    # upozornenie správcovi odišlo e-mailom
+    subjects = [m["Subject"] for m in FakeSMTP.sent]
+    assert any(s.startswith("LessChase: 1 otázka") for s in subjects)
+    assert db.execute("select count(*) from questions where notified_at is null").fetchone()[0] == 0
+
+
+def test_uncertain_document_becomes_question_and_answer_teaches(env):
+    db = env["db"]
+    photo = b"\xff\xd8" + os.urandom(40_000)
+    doc = {"doc_type": "pf", "doc_type_sure": False, "summary": "Faktúra za materiál.", "supplier_name": "", "supplier_ico": "",
+           "customer_name": "", "customer_ico": "", "number": "", "issue_date": "", "delivery_date": "", "due_date": "",
+           "total": "", "vat": "", "period": "2026-11"}
+    ai = FakeAI(doc=doc)
+    db.execute("insert into handbook(office_id, text) values (%s, 'Fotky bločkov od Novák Stavby sú vždy prijaté faktúry.')", (env["office"],))
+    FakeIMAP.messages = [mail("uctovnictvo@novakstavby.sk", "foto", "IMG_2041.jpg", photo, "image/jpeg"),
+                         mail("Neznámy <x@firma.sk>", "Doklad", "scan.jpg", photo, "image/jpeg")]
+    run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ), ai)
+    assert ai.calls[0][2] == ["Fotky bločkov od Novák Stavby sú vždy prijaté faktúry."]  # príručka ide do AI
+    qs = db.execute("select id, text, options from questions order by created_at").fetchall()
+    assert len(qs) == 2
+    q1 = next(q for q in qs if "Mám ho tak zaradiť" in q[1])
+    assert q1[2][0]["action"] == "confirm"
+    q2 = next(q for q in qs if "Neviem, ktorému klientovi" in q[1])
+    # správca odpovie áno → doklad sa zaradí a podklad odškrtne
+    uid = "00000000-0000-0000-0000-00000000000a"
+    db.execute("select set_config('request.jwt.claim.sub', %s, false)", (uid,))
+    db.execute("select set_config('request.jwt.claim.role','authenticated',false)")
+    db.execute("set role authenticated")
+    assert db.execute("select public.answer_question(%s, 0, 'Doklady od Nováka zaraďuj bez pýtania.')", (q1[0],)).fetchone()[0] == "confirm"
+    db.execute("select public.answer_question(%s, 1)", (q2[0],))
+    db.execute("reset role")
+    st = db.execute("select r.status from requirements r join doc_types d on d.id=r.doc_type_id where client_id=%s and d.key='pf' and period='2026-11'",
+                    (env["novak"],)).fetchone()[0]
+    assert st == "prijate"
+    assert db.execute("select count(*) from questions where status='otvorena'").fetchone()[0] == 0
+    assert db.execute("select status from inbox where subject='Doklad'").fetchone()[0] == "ignorovane"
+    assert db.execute("select count(*) from handbook where source='odpoved'").fetchone()[0] == 1
+    # otázka sa zatvorí aj vtedy, keď správca doklad vybaví priamo v Doručených
+    FakeIMAP.messages.append(mail("Iný <y@firma.sk>", "Doklad 2", "scan2.jpg", photo, "image/jpeg"))
+    run(env, datetime(2026, 12, 7, 7, 20, tzinfo=TZ), ai)
+    ib = db.execute("select id from inbox where subject='Doklad 2'").fetchone()[0]
+    db.execute("update inbox set status='ignorovane' where id=%s", (ib,))
+    assert db.execute("select status from questions where inbox_id=%s", (ib,)).fetchone()[0] == "zodpovedana"
+
+
+def test_ai_rate_limit_falls_back_to_rules(env):
+    db = env["db"]
+    vypis = pdf_bytes(["Vypis z uctu", "Obdobie 1.11.2026 - 30.11.2026"])
+    ai = FakeAI(down=True)
+    FakeIMAP.messages = [mail("uctovnictvo@novakstavby.sk", "Výpis november", "vypis_2026_11.pdf", vypis),
+                         mail("uctovnictvo@novakstavby.sk", "Výpis 2", "vypis_2026_11b.pdf", vypis)]
+    run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ), ai)
+    assert len(ai.calls) == 1  # po limite už AI nevolá
+    assert db.execute("select count(*) from inbox where status='priradene'").fetchone()[0] == 2
+
+
+def test_gemini_request_shape(monkeypatch):
+    import ai as A
+
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": '{"intent":"ine","promised_date":"","not_needed":[],'
+                                                                   '"summary":"x","needs_office":false,"question_for_office":""}'}]}}]}
+
+    class Sess:
+        def post(self, url, json=None, timeout=None, headers=None):
+            Sess.seen = (url, json, headers)
+            return R()
+
+    g = A.GeminiAI("KEY", session=Sess(), pause=0)
+    from classify import DocType
+    out = g.read_message("Ahoj", "Re", "Novák", ["Bankový výpis"], [DocType("1", "bv", "Bankový výpis", "")], date(2026, 12, 9), ["pravidlo"])
+    assert out["intent"] == "ine"
+    url, body, headers = Sess.seen
+    assert url.endswith("/models/gemini-3.5-flash-lite:generateContent") and headers["x-goog-api-key"] == "KEY"
+    schema = body["generationConfig"]["responseSchema"]
+    assert schema["type"] == "OBJECT" and "additionalProperties" not in schema
+    assert "pravidlo" in body["contents"][0]["parts"][0]["text"] and "streda" in body["contents"][0]["parts"][0]["text"]
+    assert A.from_env({"GEMINI_API_KEY": "k"}).provider == "gemini"
+    assert A.from_env({}) is None

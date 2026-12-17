@@ -2,14 +2,18 @@
 
 1. Stiahne nové e-maily s prílohami zo schránky kancelárie (IMAP, len číta, nič nemaže ani neoznačí).
 2. Rozpozná doklad: klient, typ podkladu, obdobie. Istý doklad odškrtne sám, ostatné dá na potvrdenie.
-3. Raz denne pripraví urgencie, schválené urgencie odošle zo schránky kancelárie (SMTP).
+3. Prečíta odpovede klientov bez dokladu (sľub, otázka, „tento mesiac netreba“) a podľa nich koná.
+4. Raz denne pripraví urgencie, schválené urgencie odošle zo schránky kancelárie (SMTP).
+5. Keď si nie je istý, položí otázku správcovi a pošle mu upozornenie e-mailom.
 
 Premenné prostredia:
   LESSCHASE_DB_URL         pripojenie k databáze (Supabase, session pooler)
   SUPABASE_URL             adresa projektu (na ukladanie súborov)
   SUPABASE_SECRET_KEY      tajný kľúč projektu (service role / sb_secret_…)
-  ANTHROPIC_API_KEY        voliteľné, zapne čítanie dokladov cez AI
-  LESSCHASE_AI_MODEL       voliteľné, predvolene claude-opus-5-5
+  GEMINI_API_KEY           zapne AI cez Google Gemini (pozri ai.py)
+  ANTHROPIC_API_KEY        alebo AI cez Anthropic Claude
+  LESSCHASE_AI_PROVIDER    voliteľné: gemini | anthropic
+  LESSCHASE_AI_MODEL       voliteľné: názov modelu
   LESSCHASE_LOCAL_STORAGE  len na testy: priečinok namiesto Supabase Storage
 """
 from __future__ import annotations
@@ -39,6 +43,7 @@ from psycopg.rows import dict_row
 
 sys.path.insert(0, os.path.dirname(__file__))
 from classify import Client, DocType, classify, default_period, find_icos, norm  # noqa: E402
+import ai as ailib  # noqa: E402
 
 TZ = ZoneInfo("Europe/Bratislava")
 DOC_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".heic", ".webp", ".tif", ".tiff", ".xlsx", ".xls", ".csv", ".xml",
@@ -109,66 +114,6 @@ def extract_text(data: bytes, filename: str) -> str:
     return ""
 
 
-# ---------- AI ----------
-AI_SCHEMA = {
-    "type": "object",
-    "properties": {
-        "doc_type": {"type": "string", "description": "kľúč typu podkladu zo zoznamu, alebo 'iny'"},
-        "doc_type_sure": {"type": "boolean"},
-        "summary": {"type": "string"},
-        "supplier_name": {"type": "string"},
-        "supplier_ico": {"type": "string"},
-        "customer_name": {"type": "string"},
-        "customer_ico": {"type": "string"},
-        "number": {"type": "string"},
-        "issue_date": {"type": "string"},
-        "delivery_date": {"type": "string"},
-        "due_date": {"type": "string"},
-        "total": {"type": "string"},
-        "vat": {"type": "string"},
-        "period": {"type": "string", "description": "YYYY-MM, za ktorý mesiac doklad je"},
-    },
-    "required": ["doc_type", "doc_type_sure", "summary", "supplier_name", "supplier_ico", "customer_name",
-                 "customer_ico", "number", "issue_date", "delivery_date", "due_date", "total", "vat", "period"],
-    "additionalProperties": False,
-}
-
-
-class AI:
-    def __init__(self, key: str, model: str):
-        import anthropic
-        self.client = anthropic.Anthropic(api_key=key)
-        self.model = model
-
-    def read(self, data: bytes, mime: str, filename: str, types: list[DocType]) -> dict | None:
-        if mime == "application/pdf" or filename.lower().endswith(".pdf"):
-            block = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf",
-                                                    "data": base64.b64encode(data).decode()}}
-        elif mime in ("image/jpeg", "image/png", "image/webp", "image/gif"):
-            block = {"type": "image", "source": {"type": "base64", "media_type": mime,
-                                                 "data": base64.b64encode(data).decode()}}
-        else:
-            return None
-        kinds = ", ".join(f"{t.key} = {t.label}" for t in types)
-        prompt = (
-            "Si asistent slovenskej účtovnej kancelárie. Prečítaj priložený doklad a vyplň údaje. "
-            f"Typ podkladu vyber z: {kinds}; ak nesedí žiadny, napíš 'iny'. "
-            "IČO píš bez medzier (8 číslic). Dátumy ako D. M. RRRR. Sumy s menou, napr. 1 284,60 €. "
-            "Obdobie je mesiac, za ktorý doklad patrí do účtovníctva (pri faktúre dátum dodania, pri výpise obdobie výpisu). "
-            "Čo na doklade nie je, nechaj prázdne. summary = jedna krátka veta po slovensky."
-        )
-        resp = self.client.beta.messages.create(
-            model=self.model, max_tokens=4000,
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            messages=[{"role": "user", "content": [block, {"type": "text", "text": prompt}]}],
-            output_config={"effort": "low", "format": {"type": "json_schema", "schema": AI_SCHEMA}},
-        )
-        if resp.stop_reason == "refusal":
-            return None
-        text = next((b.text for b in resp.content if b.type == "text"), "")
-        return json.loads(text) if text else None
-
-
 # ---------- pomocné ----------
 def safe_name(name: str) -> str:
     base = norm(name)
@@ -219,18 +164,69 @@ def body_excerpt(msg) -> str:
         return ""
 
 
+MON = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"]
+
+
+def message_text(msg) -> str:
+    """Text správy bez citovanej pôvodnej správy."""
+    try:
+        part = msg.get_body(preferencelist=("plain", "html"))
+        if part is None:
+            return ""
+        t = part.get_content()
+        if part.get_content_type() == "text/html":
+            t = re.sub(r"<br\s*/?>|</p>", "\n", t, flags=re.I)
+            t = re.sub(r"<[^>]+>", " ", t)
+    except Exception:
+        return ""
+    out = []
+    for line in t.splitlines():
+        s = line.strip()
+        if s.startswith(">") or re.match(r"^(On .+wrote:|Dňa .+napísal|.*napísal\(a\):|-----Original Message|---------- Forwarded)", s):
+            break
+        out.append(s)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
 IMAP_ERR = ("Prihlásenie do schránky zlyhalo: e-mail alebo heslo nie je správne. Pri Gmaile zadajte heslo "
             "aplikácie (16 znakov), nie bežné heslo, a v Gmaile musí byť zapnutý prístup IMAP.")
 
 
 # ---------- hlavná práca ----------
 class Worker:
-    def __init__(self, db, storage, ai: AI | None, today: date | None = None, now: datetime | None = None):
+    def __init__(self, db, storage, ai, today: date | None = None, now: datetime | None = None):
         self.db = db
         self.storage = storage
         self.ai = ai
         self.now = now or datetime.now(TZ)
         self.today = today or self.now.date()
+        self.ai_down = False
+
+    def use_ai(self, o) -> bool:
+        return bool(self.ai) and bool(o["ai_enabled"]) and not self.ai_down
+
+    def ai_call(self, fn, *a, **k):
+        try:
+            return fn(*a, **k)
+        except ailib.AIUnavailable as e:
+            log("AI nedostupná, pokračujem bez nej:", e)
+            self.ai_down = True
+        except Exception as e:
+            log("AI:", repr(e))
+        return None
+
+    def handbook(self, o) -> list[str]:
+        return [r["text"] for r in self.q("select text from public.handbook where office_id=%s and active order by created_at", (o["id"],))]
+
+    def report(self, o, text: str):
+        """Správa od LessChase do rozhovoru – správca vidí, čo urobil sám."""
+        self.q("insert into public.chat_messages(office_id, role, content, user_id) values (%s,'assistant',%s,null)", (o["id"], text))
+
+    def ask(self, o, text: str, options: list[dict], inbox_id=None, client_id=None, kind="doklad"):
+        if inbox_id and self.q("select 1 from public.questions where inbox_id=%s and status='otvorena'", (inbox_id,)):
+            return
+        self.q("insert into public.questions(office_id, inbox_id, client_id, kind, text, options) values (%s,%s,%s,%s,%s,%s::jsonb)",
+               (o["id"], inbox_id, client_id, kind, text, json.dumps(options, ensure_ascii=False)))
 
     def q(self, sql, args=None):
         with self.db.cursor(row_factory=dict_row) as cur:
@@ -240,7 +236,7 @@ class Worker:
     def run(self):
         self.q("update public.offices set ai_available = %s where ai_available is distinct from %s", (bool(self.ai), bool(self.ai)))
         for o in self.q("select * from public.offices order by created_at"):
-            for step in (self.fetch_mail, self.classify_pending, self.reminders, self.send_approved):
+            for step in (self.fetch_mail, self.classify_pending, self.handle_messages, self.reminders, self.send_approved, self.notify):
                 try:
                     step(o)
                 except Exception as e:
@@ -303,9 +299,9 @@ class Worker:
         if own and from_email == own:
             return 0
         atts = attachments_of(msg)
-        if not atts:
-            return 0
         mid = str(msg.get("Message-ID", "")).strip() or f"uid-{uuid.uuid4()}"
+        if not atts:
+            return self.store_text_message(o, msg, mid, from_email, from_name)
         if self.q("select 1 from public.inbox where office_id=%s and message_id=%s", (o["id"], mid)):
             return 0
         try:
@@ -323,9 +319,97 @@ class Worker:
                    (o["id"], inbox_id, fn[:200], mime[:100], len(data), path))
         return 1
 
+    def client_by_sender(self, o, sender: str):
+        if not sender:
+            return None
+        rows = self.q("""select * from public.clients where office_id=%s and active and
+                         (lower(email)=%s or position(%s in lower(sender_emails)) > 0) order by created_at limit 1""",
+                      (o["id"], sender, sender))
+        return rows[0] if rows else None
+
+    def store_text_message(self, o, msg, mid, from_email, from_name) -> int:
+        """Správa bez prílohy: zapíše sa len vtedy, keď je od známeho klienta (odpoveď na urgenciu a pod.)."""
+        if str(msg.get("Auto-Submitted", "no")).lower() not in ("", "no") or msg.get("List-Id") or msg.get("Precedence") in ("bulk", "list"):
+            return 0
+        c = self.client_by_sender(o, from_email)
+        if not c:
+            return 0
+        if self.q("select 1 from public.inbox where office_id=%s and message_id=%s", (o["id"], mid)):
+            return 0
+        try:
+            received = parsedate_to_datetime(str(msg.get("Date")))
+        except Exception:
+            received = datetime.now(timezone.utc)
+        text = message_text(msg)
+        self.q("""insert into public.inbox(office_id, source, kind, message_id, from_email, from_name, subject, excerpt, received_at, status, processed, client_id)
+                  values (%s,'email','sprava',%s,%s,%s,%s,%s,%s,'ignorovane',false,%s)""",
+               (o["id"], mid, from_email, from_name[:200], str(msg.get("Subject", ""))[:300], text[:2000], received, c["id"]))
+        return 1
+
+    # 2b) odpovede klientov bez dokladu
+    def handle_messages(self, o):
+        rows = self.q("select i.*, c.name as client_name from public.inbox i join public.clients c on c.id=i.client_id "
+                      "where i.office_id=%s and i.kind='sprava' and not i.processed order by i.received_at limit 30", (o["id"],))
+        if not rows:
+            return
+        period = default_period(self.today)
+        types = [DocType(str(t["id"]), t["key"], t["label"], t["keywords"])
+                 for t in self.q("select * from public.doc_types where office_id=%s order by position", (o["id"],))]
+        hb = self.handbook(o)
+        for m in rows:
+            missing = [r["label"] for r in self.q(
+                "select d.label from public.requirements r join public.doc_types d on d.id=r.doc_type_id "
+                "where r.client_id=%s and r.period=%s and r.status in ('chyba','vratene') order by d.position", (m["client_id"], period))]
+            res = None
+            if self.use_ai(o):
+                res = self.ai_call(self.ai.read_message, m["excerpt"], m["subject"], m["client_name"], missing, types, self.today, hb)
+                if res is None and self.ai_down:
+                    break  # skúsi sa pri ďalšom behu
+            self.act_on_message(o, m, res, types, period)
+            self.q("update public.inbox set processed=true where id=%s", (m["id"],))
+
+    def act_on_message(self, o, m, res, types, period):
+        name, cid = m["client_name"], m["client_id"]
+        quote = (m["excerpt"] or "").strip()
+        quote = (quote[:300] + "…") if len(quote) > 300 else quote
+        if not res:
+            self.ask(o, f"{name} poslal správu bez dokladu: „{quote}“. Pozrite sa na ňu, prosím.",
+                     [{"label": "Beriem na vedomie", "action": "none"}], inbox_id=m["id"], client_id=cid, kind="sprava")
+            return
+        summary = (res.get("summary") or "").strip() or quote
+        self.q("insert into public.events(office_id, client_id, period, kind, text, actor) values (%s,%s,%s,'sprava',%s,null)",
+               (o["id"], cid, period, f"Klient napísal: {summary}"))
+        intent = res.get("intent")
+        done = []
+        if intent == "slubuje_poslat":
+            until = None
+            try:
+                until = date.fromisoformat((res.get("promised_date") or "").strip())
+            except ValueError:
+                pass
+            if until is None or until <= self.today:
+                until = self.today + timedelta(days=int(o["reminder_gap_days"]))
+            until = min(until, self.today + timedelta(days=21))
+            self.q("select public.pause_reminders(%s,%s,%s)", (cid, until, "klient sľúbil poslať podklady"))
+            done.append(f"Urgencie som pozastavil do {until.day}. {until.month}.")
+        if intent == "netreba" or res.get("not_needed"):
+            keys = set(res.get("not_needed") or [])
+            for t in types:
+                if t.key in keys and self.q("select 1 from public.requirements where client_id=%s and period=%s and doc_type_id=%s and status='chyba'",
+                                            (cid, period, t.id)):
+                    self.q("select public.set_requirement(%s,%s,%s,'netreba','')", (cid, t.id, period))
+                    done.append(f"{t.label} som označil, že tento mesiac netreba.")
+        if res.get("needs_office") or intent in ("otazka", "poslal_inak"):
+            q = (res.get("question_for_office") or "").strip()
+            self.ask(o, f"{name}: {summary}" + (f" {q}" if q else ""),
+                     [{"label": "Vybavím to sám", "action": "none"},
+                      {"label": "Beriem na vedomie", "action": "none"}], inbox_id=m["id"], client_id=cid, kind="sprava")
+        if done:
+            self.report(o, f"{name} napísal: {summary} " + " ".join(done))
+
     # 2) rozpoznanie
     def classify_pending(self, o):
-        rows = self.q("select * from public.inbox where office_id=%s and not processed order by received_at limit 40", (o["id"],))
+        rows = self.q("select * from public.inbox where office_id=%s and kind='doklad' and not processed order by received_at limit 40", (o["id"],))
         if not rows:
             return
         clients = [Client(str(c["id"]), c["name"], c["ico"], c["email"], c["sender_emails"])
@@ -333,6 +417,7 @@ class Worker:
         types = [DocType(str(t["id"]), t["key"], t["label"], t["keywords"])
                  for t in self.q("select * from public.doc_types where office_id=%s order by position", (o["id"],))]
         own_ico = re.sub(r"\s", "", o["ico"] or "")
+        hb = self.handbook(o)
         for row in rows:
             atts = self.q("select * from public.attachments where inbox_id=%s order by created_at", (row["id"],))
             text, first = "", None
@@ -350,12 +435,13 @@ class Worker:
                            clients=clients, types=types, today=self.today, own_ico=own_ico,
                            known_client_id=str(row["client_id"]) if row["client_id"] else None)
             fields = []
-            if self.ai and o["ai_enabled"] and first is not None and first["size"] <= 15 * 1024 * 1024:
+            if self.use_ai(o) and first is not None and first["size"] <= 15 * 1024 * 1024:
                 try:
-                    ai = self.ai.read(self.storage.get(first["storage_path"]), first["mime"], first["filename"], types)
+                    blob = self.storage.get(first["storage_path"])
                 except Exception as e:
-                    log("AI:", repr(e))
-                    ai = None
+                    log("súbor:", e)
+                    blob = None
+                ai = self.ai_call(self.ai.read_document, blob, first["mime"], first["filename"], types, hb) if blob else None
                 if ai:
                     fields = self.merge_ai(res, ai, clients, types, own_ico)
             if not fields:
@@ -381,7 +467,26 @@ class Worker:
                 self.q("insert into public.events(office_id, client_id, period, kind, text, actor) values (%s,%s,%s,'doklad',%s,null)",
                        (o["id"], res.client_id, res.period, f"{tname} prijaté automaticky: {row['subject'] or 'doklad'}" +
                         (f" ({row['from_email']})" if row["from_email"] else "")))
+            if not auto:
+                self.ask_about_doc(o, row, res, cname, tname)
             log(f"[{o['name']}] {row['subject'][:40]!r} → {cname or '?'} / {tname or '?'} / {res.period} ({res.confidence} %, {status})")
+
+    def ask_about_doc(self, o, row, res, cname, tname):
+        who = row["from_name"] or row["from_email"] or "klient"
+        what = f"„{row['subject']}“" if row["subject"] else "bez predmetu"
+        per = res.period or default_period(self.today)
+        plabel = f"{MON[int(per[5:]) - 1]} {per[:4]}"
+        opts = []
+        if res.client_id and res.doc_type_id:
+            text = f"Doklad od {who} ({what}) vyzerá ako {tname.lower()} klienta {cname} za {plabel}. Mám ho tak zaradiť?"
+            opts.append({"label": "Áno, zaradiť", "action": "confirm", "client_id": res.client_id, "doc_type_id": res.doc_type_id, "period": per})
+        elif res.client_id:
+            text = f"Doklad od {who} ({what}) patrí klientovi {cname}, ale neviem, aký je to podklad. Pozriete sa naň?"
+        else:
+            text = f"Neviem, ktorému klientovi patrí doklad od {who} ({what}). Priraďte ho, prosím, nabudúce to už budem vedieť."
+        opts.append({"label": "Pozriem sa sám", "action": "open"})
+        opts.append({"label": "Nie je to doklad", "action": "ignore"})
+        self.ask(o, text, opts, inbox_id=row["id"], client_id=res.client_id)
 
     def merge_ai(self, res, ai: dict, clients, types, own_ico) -> list[dict]:
         t = next((t for t in types if t.key == ai.get("doc_type")), None)
@@ -475,6 +580,44 @@ class Worker:
             except Exception:
                 pass
 
+    # 5) upozornenie správcovi
+    def notify(self, o):
+        if not o.get("notify_questions", True):
+            return
+        new = self.q("select * from public.questions where office_id=%s and status='otvorena' and notified_at is null order by created_at", (o["id"],))
+        if not new:
+            return
+        recent = self.q("select 1 from public.questions where office_id=%s and notified_at > now() - interval '30 minutes' limit 1", (o["id"],))
+        if recent:
+            return
+        mb = self.q("select m.*, s.password from public.mailbox m left join public.mailbox_secret s using (office_id) where m.office_id=%s", (o["id"],))
+        if not mb or not mb[0]["password"] or not mb[0]["email"]:
+            return
+        mb = mb[0]
+        to = (o.get("notify_email") or o.get("email") or mb["email"]).strip()
+        total = self.q("select count(*) as n from public.questions where office_id=%s and status='otvorena'", (o["id"],))[0]["n"]
+        m = EmailMessage()
+        m["From"] = formataddr(("LessChase", mb["email"]))
+        m["To"] = to
+        m["Subject"] = f"LessChase: {total} {'otázka čaká' if total == 1 else 'otázky čakajú' if total < 5 else 'otázok čaká'} na vaše rozhodnutie"
+        lines = [f"– {q['text']}" for q in new[:10]]
+        m.set_content("Dobrý deň,\n\npri týchto veciach si nie som istý a potrebujem vaše rozhodnutie:\n\n" + "\n".join(lines) +
+                      "\n\nOdpovedať môžete jedným kliknutím v aplikácii: https://lesschase.sk/app/#lesschase\n\nLessChase")
+        try:
+            smtp = self.smtp_connect(mb)
+            try:
+                smtp.send_message(m)
+            finally:
+                try:
+                    smtp.quit()
+                except Exception:
+                    pass
+        except Exception as e:
+            log(f"[{o['name']}] upozornenie sa nepodarilo odoslať:", repr(e))
+            return
+        self.q("update public.questions set notified_at=now() where id = any(%s)", ([q["id"] for q in new],))
+        log(f"[{o['name']}] upozornenie správcovi: {len(new)} otázok")
+
     @staticmethod
     def smtp_connect(mb):
         ctx = ssl.create_default_context()
@@ -497,8 +640,8 @@ def main():
         storage = LocalStorage(os.environ["LESSCHASE_LOCAL_STORAGE"])
     else:
         storage = SupabaseStorage(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-    ai = AI(key, os.environ.get("LESSCHASE_AI_MODEL", "claude-opus-5-5")) if key else None
+    ai = ailib.from_env()
+    log("AI:", f"{ai.provider} / {ai.model}" if ai else "vypnutá (chýba kľúč)")
     Worker(db, storage, ai).run()
     log("hotovo")
 
