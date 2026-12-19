@@ -30,7 +30,9 @@ const T = {
  out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
  refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
- trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'
+ trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+ chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+ book:'<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 16h10"/>'
 };
 const ic = (n, s) => `<svg width="${s || 18}" height="${s || 18}" ${s ? `style="width:${s}px;height:${s}px"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[n] || ''}</svg>`;
 const LOGO = `<svg viewBox="0 0 64 58" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2ee6c2"/><stop offset="1" stop-color="#037161"/></linearGradient></defs><path d="M6 2h8a4 4 0 0 1 4 4v36h40l-6 10H6a4 4 0 0 1-4-4V6a4 4 0 0 1 4-4z" fill="url(#lg)"/><path d="M24 8h30l-5 8H24z M24 20h34l-5 8H24z M24 32h38l-5 8H24z" fill="url(#lg)" opacity=".9"/></svg>`;
@@ -86,6 +88,7 @@ function supaDB() {
   async del(t, f) { chk(await ap(sb.from(t).delete(), f)); },
   async rpc(fn, a) { return chk(await sb.rpc(fn, a)); },
   async upload(path, file) { chk(await sb.storage.from('doklady').upload(path, file, { contentType: file.type || 'application/octet-stream', upsert: false })); },
+  async fn(name, body) { const r = await sb.functions.invoke(name, { body }); if (r.error) { let m = r.error.message || ''; try { const j = await r.error.context.json(); if (j.error) m = j.error; } catch (x) {} if (/Failed to send|non-2xx|FunctionsFetchError|Failed to fetch/i.test(m)) m = 'Rozhovor ešte nie je na serveri spustený. Skúste to neskôr.'; throw new Error(trErr(m)); } return r.data; },
   async url(path, dl) { return chk(await sb.storage.from('doklady').createSignedUrl(path, 900, dl ? { download: dl } : undefined)).signedUrl; }
  };
 }
@@ -93,7 +96,7 @@ let DB;
 
 /* ---------- stav ---------- */
 const S = { user: null, me: null, oid: null, o: null, period: defPeriod(), dt: [], cl: [], cdt: [], rq: [], ib: [], at: [], rm: [], mb: null,
- ibf: 'cakaju', sel: null, file: {}, cf: 'all', cq: '', usel: null, uchk: {}, needPw: false, busy: false };
+ qs: [], chat: [], hb: [], typing: false, ibf: 'cakaju', sel: null, file: {}, cf: 'all', cq: '', usel: null, uchk: {}, needPw: false, busy: false };
 const dtById = id => S.dt.find(d => d.id === id);
 const clById = id => S.cl.find(c => c.id === id);
 const reqsOf = c => S.rq.filter(r => r.client_id === c.id);
@@ -126,11 +129,15 @@ async function run(fn, okMsg) {
 /* ---------- načítanie ---------- */
 async function loadAll() {
  const f = { office_id: S.oid };
- const [o, dt, cl, cdt, ib, at, rm, mb] = await Promise.all([
+ const [o, dt, cl, cdt, ibAll, at, rm, mb, qs, chat, hb] = await Promise.all([
   DB.q('offices', { id: S.oid }), DB.q('doc_types', f, { order: 'position' }), DB.q('clients', f, { order: 'name' }), DB.q('client_doc_types', f),
   DB.q('inbox', f, { order: 'received_at', desc: true, limit: 400 }), DB.q('attachments', f, { order: 'created_at', desc: true, limit: 800 }),
-  DB.q('reminders', f, { order: 'created_at', desc: true, limit: 400 }), DB.q('mailbox', f)]);
- Object.assign(S, { o: o[0], dt, cl, cdt, ib, at, rm, mb: mb[0] || null });
+  DB.q('reminders', f, { order: 'created_at', desc: true, limit: 400 }), DB.q('mailbox', f),
+  DB.q('questions', { office_id: S.oid, status: 'otvorena' }, { order: 'created_at', desc: true, limit: 50 }).catch(() => []),
+  DB.q('chat_messages', f, { order: 'created_at', desc: true, limit: 60 }).catch(() => []),
+  DB.q('handbook', f, { order: 'created_at' }).catch(() => [])]);
+ const ib = ibAll.filter(m => m.kind !== 'sprava');
+ Object.assign(S, { o: o[0], dt, cl, cdt, ib, at, rm, mb: mb[0] || null, qs, chat: chat.reverse(), hb });
  await loadPeriod();
 }
 async function loadPeriod() {
@@ -176,8 +183,8 @@ function configMissing() {
 }
 
 /* ---------- hlavná kostra ---------- */
-const NAV = [['prehlad', 'Prehľad', 'home'], ['dorucene', 'Doručené', 'inbox', () => pending().length], ['klienti', 'Klienti', 'users'], ['urgencie', 'Urgencie', 'send', () => drafts().length], ['nastavenia', 'Nastavenia', 'cog']];
-let route = 'prehlad', sub = '';
+const NAV = [['lesschase', 'LessChase', 'chat', () => S.qs.length], ['prehlad', 'Prehľad', 'home'], ['dorucene', 'Doručené', 'inbox', () => pending().length], ['klienti', 'Klienti', 'users'], ['urgencie', 'Urgencie', 'send', () => drafts().length], ['nastavenia', 'Nastavenia', 'cog']];
+let route = 'lesschase', sub = '';
 function shell() {
  $('#root').innerHTML = `<div class="app"><aside class="side" id="side"></aside><div class="main">
  <header class="top"><button class="search" data-a="palette" aria-label="Hľadať klienta alebo doklad">${ic('search')}Hľadať klienta alebo doklad…<kbd>Ctrl K</kbd></button>
@@ -197,10 +204,10 @@ function side() {
  $('#dl').textContent = `termín ${d.getDate()}. ${d.getMonth() + 1}.` + (n >= 0 && n <= 20 ? ` · ${n === 0 ? 'dnes' : 'o ' + dny(n)}` : '');
  const nm = (S.me && S.me.full_name) || S.user.email; $('#ava').textContent = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('') || 'LC'; $('#ava').title = nm;
 }
-const V = { prehlad: vPrehlad, dorucene: vDorucene, klienti: vKlienti, urgencie: vUrgencie, nastavenia: vNastavenia };
+const V = { lesschase: vLessChase, prehlad: vPrehlad, dorucene: vDorucene, klienti: vKlienti, urgencie: vUrgencie, nastavenia: vNastavenia };
 function render(keep) {
  const h = decodeURIComponent((location.hash || '').slice(1)); const [r, s] = h.split('/');
- const changed = r !== route; route = V[r] ? r : 'prehlad'; sub = s || '';
+ const changed = r !== route; route = V[r] ? r : 'lesschase'; sub = s || '';
  side();
  const v = $('#view'); const y = window.scrollY;
  v.innerHTML = V[route]();
@@ -215,6 +222,24 @@ function anim(root) {
   const a = root.querySelector('#arc'); if (a) a.style.strokeDashoffset = a.dataset.to;
   root.querySelectorAll('[data-count]').forEach(e => { const to = +e.dataset.count, t0 = performance.now(); const st = t => { const k = Math.min(1, (t - t0) / 1100); e.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(st); }; requestAnimationFrame(st); });
  }));
+}
+
+/* ---------- LessChase (rozhovor s AI zamestnancom) ---------- */
+const md = t => esc(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+const SUGG = ['Čo nám ešte chýba za toto obdobie?', 'Komu mám poslať urgenciu?', 'Novák posiela výpisy vždy až 10. v mesiaci, zapamätaj si to.', 'Posielaj urgencie sám, bez schvaľovania.'];
+function vLessChase() {
+ const first = ((S.me && S.me.full_name) || '').split(' ')[0];
+ const msgs = S.chat.map(m => `<div class="cm ${m.role === 'user' ? 'me' : 'lc'}">${m.role === 'user' ? '' : `<span class="cav">${LOGO}</span>`}<div class="cb">${md(m.content)}${(m.actions || []).length ? `<div class="cact">${m.actions.map(a => `<span class="tag ${a.ok ? 't-ok' : 't-bad'}">${ic(a.ok ? 'check' : 'x', 12)}${esc(a.text)}</span>`).join('')}</div>` : ''}<small>${fDT(m.created_at)}</small></div></div>`).join('');
+ const intro = `<div class="cm lc"><span class="cav">${LOGO}</span><div class="cb">Dobrý deň${first ? ', ' + esc(first) : ''}. Som LessChase, váš AI zamestnanec na zber podkladov. Sledujem, čo od klientov prišlo a čo chýba, urgujem ich a keď si nie som istý, opýtam sa vás. Napíšte mi, čo mám urobiť, alebo mi vysvetlite, ako u vás postupujete. Zapamätám si to.</div></div>`;
+ afterFns.push(() => { const l = $('#clog'); if (l) l.scrollTop = l.scrollHeight; });
+ const q = S.qs.map(x => `<article class="qc"><p>${esc(x.text)}</p><div class="acts">${(x.options || []).map((o, i) => `<button class="btn sm ${i === 0 ? 'pri' : ''}" data-a="q-ans" data-id="${x.id}" data-i="${i}">${esc(o.label)}</button>`).join('')}</div><small>${fDT(x.created_at)}</small></article>`).join('');
+ return `<div class="hd"><div><h1>LessChase</h1><p>Váš AI zamestnanec. Píšte mu ako kolegovi: čo chýba, komu poslať urgenciu, aké máte pravidlá.</p></div></div>
+ <div class="lcg"><section class="panel chat"><div class="clog" id="clog" aria-live="polite">${intro}${msgs}${S.typing ? `<div class="cm lc"><span class="cav">${LOGO}</span><div class="cb typing"><span></span><span></span><span></span></div></div>` : ''}</div>
+  ${S.chat.length ? '' : `<div class="sugg">${SUGG.map(t => `<button class="pill" data-a="sugg" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>`}
+  <form class="cin" data-form="chat"><textarea class="in" name="m" rows="1" placeholder="Napíšte LessChase…" aria-label="Správa pre LessChase" ${S.typing ? 'disabled' : ''}></textarea><button class="btn pri" type="submit" aria-label="Odoslať" ${S.typing ? 'disabled' : ''}>${ic('send')}</button></form></section>
+ <aside class="g lcs"><section class="panel"><div class="ph"><h2>Čaká na vaše rozhodnutie</h2><span>${S.qs.length || ''}</span></div>${q || '<div class="empty"><p>Nič. Všetko som zvládol sám.</p></div>'}</section>
+  <section class="panel"><div class="ph"><h2>Pracovná príručka</h2><a class="btn sm" href="#nastavenia/prirucka">${ic('book')}Upraviť</a></div>
+  ${S.hb.length ? `<ul class="hbl">${S.hb.filter(h => h.active).slice(-6).map(h => `<li>${esc(h.text)}</li>`).join('')}</ul>` : '<div class="empty"><p>Zatiaľ prázdna. Keď mi vysvetlíte postup alebo výnimku, zapíšem si ju sem.</p></div>'}</section></aside></div>`;
 }
 
 /* ---------- Prehľad ---------- */
@@ -471,7 +496,7 @@ function vUrgencie() {
 
 /* ---------- Nastavenia ---------- */
 const PROV = { gmail: ['Gmail', 'imap.gmail.com', 993, 'smtp.gmail.com', 465], websupport: ['Websupport', 'imap.websupport.sk', 993, 'smtp.websupport.sk', 465], iny: ['Iný (IMAP)', '', 993, '', 465] };
-const SECS = [['kancelaria', 'Kancelária'], ['schranka', 'Schránka'], ['urgencie', 'Urgencie'], ['podklady', 'Podklady'], ['ai', 'Čítanie dokladov'], ['ucet', 'Účet a bezpečnosť']];
+const SECS = [['kancelaria', 'Kancelária'], ['schranka', 'Schránka'], ['urgencie', 'Urgencie'], ['prirucka', 'Pracovná príručka'], ['podklady', 'Podklady'], ['ai', 'AI a upozornenia'], ['ucet', 'Účet a bezpečnosť']];
 function vNastavenia() {
  const o = S.o, mb = S.mb || {}, pv = PROV[mb.provider] ? mb.provider : 'iny';
  if (sub) afterFns.push(() => { const e = document.getElementById('s-' + sub); if (e) e.scrollIntoView({ block: 'start' }); });
@@ -513,15 +538,21 @@ function vNastavenia() {
   <label class="f full">Text<textarea class="in" name="body_tpl" style="min-height:200px">${esc(o.body_tpl)}</textarea><small>Doplní sa automaticky: {obdobie} november 2026 · {klient} názov klienta · {zoznam} chýbajúce podklady · {termin} termín · {podpis} váš podpis</small></label>
   <div class="full"><button class="btn pri" type="submit">Uložiť</button></div></div></form>
 
+ <section class="panel sec" id="s-prirucka"><div class="ph"><h2>Pracovná príručka</h2><span>čo sa LessChase o vašej kancelárii naučil</span></div>
+  <p style="margin:0;padding:0 20px 8px;color:var(--mut);font-size:14px">LessChase sa podľa týchto pravidiel riadi pri každom doklade, odpovedi klienta aj v rozhovore. Pravidlá pribúdajú z rozhovoru a z vašich odpovedí na jeho otázky.</p>
+  <div class="hbe">${S.hb.map(h => `<div class="row"><span class="src">${ic(h.source === 'rucne' ? 'edit' : h.source === 'odpoved' ? 'check' : 'chat')}</span><div style="flex:1"><div class="t1" style="white-space:normal">${esc(h.text)}</div><div class="m1">${{ rucne: 'pridané ručne', rozhovor: 'z rozhovoru', odpoved: 'z vašej odpovede', nasadenie: 'pri nasadení' }[h.source] || ''} · ${fDT(h.created_at)}</div></div><button class="btn sm bad" data-a="hb-del" data-id="${h.id}" aria-label="Odstrániť pravidlo">${ic('trash')}</button></div>`).join('') || '<div class="empty"><p>Zatiaľ žiadne pravidlá.</p></div>'}</div>
+  <form class="form" data-form="hb"><label class="f full">Nové pravidlo<textarea class="in" name="text" style="min-height:70px" placeholder="Napr. Pekáreň Lipa posiela výpisy vždy až 10. deň, neurguj ich skôr." required></textarea></label><div class="full"><button class="btn pri" type="submit">${ic('plus')}Pridať pravidlo</button></div></form></section>
+
  <section class="panel sec" id="s-podklady"><div class="ph"><h2>Podklady</h2><span>čo klienti odovzdávajú</span></div>
   <div class="tbl"><table class="ct"><thead><tr><th>Skratka</th><th>Názov</th><th>Kľúčové slová na rozpoznanie</th><th>Nový klient</th><th></th></tr></thead><tbody>
   ${S.dt.map(t => `<tr><td><input class="in" style="width:70px" maxlength="3" data-dt="${t.id}" data-k="short" value="${esc(t.short)}" aria-label="Skratka"></td><td><input class="in" data-dt="${t.id}" data-k="label" value="${esc(t.label)}" aria-label="Názov"></td><td><input class="in" data-dt="${t.id}" data-k="keywords" value="${esc(t.keywords)}" aria-label="Kľúčové slová"></td><td><label class="checks" style="display:flex"><label><input type="checkbox" data-dt="${t.id}" data-k="default_required" ${t.default_required ? 'checked' : ''}>predvolene</label></label></td><td>${S.cl.length ? '' : `<button class="btn sm bad" data-a="dt-del" data-id="${t.id}" aria-label="Odstrániť">${ic('trash')}</button>`}</td></tr>`).join('')}
   </tbody></table></div>
   <div class="acts" style="padding:0 20px 20px"><button class="btn pri" data-a="dt-save">Uložiť zmeny</button><button class="btn" data-a="dt-add">${ic('plus')}Pridať podklad</button></div></section>
 
- <section class="panel sec" id="s-ai"><div class="ph"><h2>Čítanie dokladov</h2><span class="tag t-mut">spracovanie v EÚ</span></div>
+ <section class="panel sec" id="s-ai"><div class="ph"><h2>AI a upozornenia</h2><span class="tag t-mut">spracovanie v EÚ</span></div>
   <div class="opt"><div><b>Rozpoznávanie podľa pravidiel</b><small>Odosielateľ, IČO na doklade, názov súboru, text PDF a kľúčové slová. Beží vždy.</small></div>${tag(['Zapnuté', 't-ok'])}</div>
   <div class="opt"><div><b>Čítanie obsahu cez AI</b><small>${o.ai_available ? 'Prečíta dodávateľa, sumu, dátumy a obdobie aj z neštandardných dokladov.' : 'Zapne sa po aktivácii na serveri. Dovtedy LessChase triedi podľa pravidiel.'}</small></div><button class="sw" role="switch" aria-checked="${o.ai_enabled && o.ai_available}" aria-label="Čítanie obsahu cez AI" data-a="ai" ${o.ai_available ? '' : 'disabled'}></button></div>
+  <form class="opt" data-form="notify"><div><b>Upozornenia správcovi</b><small>Keď si LessChase nie je istý, pošle e-mail s otázkami (najviac raz za 30 minút).</small></div><span class="flt"><input class="in" type="email" name="notify_email" style="width:240px" placeholder="${esc(o.email || (S.mb && S.mb.email) || 'e-mail správcu')}" value="${esc(o.notify_email || '')}" aria-label="E-mail pre upozornenia"><label class="checks"><label><input type="checkbox" name="notify_questions" ${o.notify_questions !== false ? 'checked' : ''}>zapnuté</label></label><button class="btn sm" type="submit">Uložiť</button></span></form>
   <div class="opt"><div><b>Odškrtnúť automaticky od istoty</b><small>Pod touto hranicou doklad čaká na vaše potvrdenie.</small></div><select class="in" style="width:110px" data-a="thr" aria-label="Hranica istoty">${[70, 80, 85, 90, 95, 100].map(v => `<option value="${v}" ${v === o.auto_threshold ? 'selected' : ''}>${v === 100 ? 'nikdy' : v + ' %'}</option>`).join('')}</select></div>
  </section>
 
@@ -617,6 +648,11 @@ document.addEventListener('click', async e => {
    const r = S.rm.find(x => x.client_id === id && ['koncept', 'schvalena'].includes(x.status)); if (r) S.usel = r.id; location.hash = '#urgencie'; render(); return n; }, n => n ? 'Urgencia pripravená na schválenie' : 'Urgencia už čaká na schválenie alebo limit pripomienok je vyčerpaný'); break;
   case 'copy': try { await navigator.clipboard.writeText(g.dataset.v); toast('Odkaz skopírovaný'); } catch (x) { toast('Kopírovanie nefunguje, označte odkaz ručne.', true); } break;
   case 'csv': csv(); break;
+  case 'sugg': { const t = $('textarea[name="m"]'); if (t) { t.value = g.dataset.v; t.focus(); } break; }
+  case 'q-ans': { const q = S.qs.find(x => x.id === id), i = +g.dataset.i, o = q && q.options[i]; if (!o) break;
+   if (o.action === 'open' && q.inbox_id) { S.sel = q.inbox_id; S.ibf = 'vsetko'; location.hash = '#dorucene/vsetko'; render(); break; }
+   await run(async () => { await DB.rpc('answer_question', { p_id: id, p_choice: i, p_note: '' }); await re(); }, { confirm: 'Zaradené. Ďakujem, nabudúce to už budem vedieť.', ignore: 'Označené, že nejde o doklad' }[o.action] || 'Ďakujem'); break; }
+  case 'hb-del': await run(async () => { await DB.del('handbook', { id }); await re(); }, 'Pravidlo odstránené'); break;
   case 'demo': await run(async () => { if (!S.cl.length) await DB.rpc('seed_demo', { p_office: S.oid }); S.period = defPeriod(); await loadAll(); render(); }, 'Ukážkové údaje nahrané'); break;
   case 'demo-del': await run(async () => { await DB.del('inbox', { office_id: S.oid }); await DB.del('clients', { office_id: S.oid }); await DB.upd('offices', { id: S.oid }, { is_demo: false }); await re(); }, 'Ukážka odstránená'); break;
   case 'mode': await run(async () => { S.o = (await DB.upd('offices', { id: S.oid }, { reminder_mode: id }))[0]; render(true); }, { vypnute: 'Urgencie vypnuté', schvalit: 'Každú urgenciu schválite pred odoslaním', automaticky: 'Urgencie budú odchádzať automaticky' }[id]); break;
@@ -643,6 +679,7 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'cq') { S.cq = e.target.value; const pos = e.target.selectionStart; render(true); const i = $('#cq'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
 document.addEventListener('keydown', e => {
+ if (e.key === 'Enter' && !e.shiftKey && e.target.matches('form[data-form="chat"] textarea')) { e.preventDefault(); e.target.form.requestSubmit(); return; }
  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && S.oid) { e.preventDefault(); palette(); }
  else if (e.key === 'Escape' && layer.innerHTML) closeLayer();
  else if (e.key === 'Enter' && e.target.matches('tr[data-a="client"]')) clientDrawer(e.target.dataset.id);
@@ -693,6 +730,14 @@ document.addEventListener('submit', async e => {
      if (changed) await DB.rpc('reset_mailbox_sync', { p_office: S.oid });
      if (p.enabled && !pw && !old.has_password) throw new Error('Schránka uložená, ale chýba heslo. Bez neho sa nepripojí.');
      await loadAll(); render(true); }, () => S.mb.enabled ? 'Uložené. Prvá kontrola schránky prebehne do 15 minút.' : 'Uložené'); break;
+   case 'chat': { const m = (fd.get('m') || '').trim(); if (!m || S.typing) break;
+    S.chat.push({ role: 'user', content: m, created_at: new Date().toISOString(), actions: [] }); S.typing = true; render(true);
+    try { const r = await DB.fn('lesschase-chat', { message: m, period: S.period }); S.chat.push(r.message || { role: 'assistant', content: r.reply, actions: r.actions || [], created_at: new Date().toISOString() });
+     if ((r.actions || []).some(a => a.ok)) await loadAll(); }
+    catch (x) { S.chat.push({ role: 'assistant', content: x.message, actions: [], created_at: new Date().toISOString() }); }
+    finally { S.typing = false; render(true); const t = $('textarea[name="m"]'); if (t) t.focus(); } break; }
+   case 'hb': await run(async () => { const t = fd.get('text').trim(); if (!t) throw new Error('Napíšte pravidlo.'); await DB.ins('handbook', [{ office_id: S.oid, text: t, source: 'rucne' }]); await loadAll(); render(true); }, 'Pravidlo pridané'); break;
+   case 'notify': await run(async () => { S.o = (await DB.upd('offices', { id: S.oid }, { notify_email: fd.get('notify_email').trim(), notify_questions: !!fd.get('notify_questions') }))[0]; render(true); }, 'Uložené'); break;
    case 'me': await run(async () => { const n = fd.get('full').trim(); await DB.upd('members', { office_id: S.oid, user_id: S.user.id }, { full_name: n }); S.me.full_name = n; render(true); }, 'Uložené'); break;
    case 'pw': await run(async () => { if (fd.get('pw') !== fd.get('pw2')) throw new Error('Heslá sa nezhodujú.'); if (fd.get('pw').length < 10) throw new Error('Heslo musí mať aspoň 10 znakov.'); await DB.setPw(fd.get('pw')); f.reset(); }, 'Heslo zmenené'); break;
   }

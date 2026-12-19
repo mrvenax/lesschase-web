@@ -18,7 +18,10 @@ jobs:
       LESSCHASE_DB_USER: postgres.pdqjvepokdrioyuyxivp
       SUPABASE_URL: https://pdqjvepokdrioyuyxivp.supabase.co
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LESSCHASE_AI_PROVIDER: ${{ vars.LESSCHASE_AI_PROVIDER }}
+      LESSCHASE_AI_MODEL: ${{ vars.LESSCHASE_AI_MODEL }}
       TZ: Europe/Bratislava
     steps:
       - name: Kontrola nastavenia

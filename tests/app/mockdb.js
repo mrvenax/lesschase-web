@@ -2,7 +2,7 @@
 (() => {
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
-const T = { offices: [], members: [], doc_types: [], clients: [], client_doc_types: [], requirements: [], inbox: [], attachments: [], reminders: [], events: [], mailbox: [] };
+const T = { offices: [], members: [], doc_types: [], clients: [], client_doc_types: [], requirements: [], inbox: [], attachments: [], reminders: [], events: [], mailbox: [], questions: [], chat_messages: [], handbook: [] };
 const files = {};
 let user = null; const listeners = [];
 const match = (r, f) => Object.entries(f || {}).every(([k, v]) => Array.isArray(v) ? v.includes(r[k]) : v === null ? r[k] == null : r[k] === v);
@@ -57,6 +57,10 @@ const RPC = {
    { id: uid(), office_id: p_office, inbox_id: i2.id, filename: 'foto.jpg', mime: 'image/jpeg', size: 240000, storage_path: `${p_office}/email/${i2.id}/foto.jpg`, created_at: now() });
   T.offices.find(o => o.id === p_office).is_demo = true; return 4; },
  set_mailbox_password({ p_office }) { T.mailbox.find(m => m.office_id === p_office).has_password = true; },
+ answer_question({ p_id, p_choice }) { const q = T.questions.find(x => x.id === p_id), o = q.options[p_choice];
+  if (o.action === 'confirm') RPC.confirm_inbox({ p_id: q.inbox_id, p_client: o.client_id, p_doc_type: o.doc_type_id, p_period: o.period });
+  if (o.action === 'ignore') Object.assign(T.inbox.find(m => m.id === q.inbox_id), { status: 'ignorovane' });
+  Object.assign(q, { status: 'zodpovedana', answer: o.label }); return o.action; },
  reset_mailbox_sync({ p_office }) { Object.assign(T.mailbox.find(m => m.office_id === p_office), { last_uid: 0, last_error: '' }); }
 };
 const clone = x => JSON.parse(JSON.stringify(x));
@@ -72,6 +76,13 @@ window.LC_DB = {
  async upd(t, f, p) { const r = T[t].filter(x => match(x, f)); r.forEach(x => Object.assign(x, p)); return clone(r); },
  async del(t, f) { T[t] = T[t].filter(x => !match(x, f)); if (t === 'clients') { const ids = new Set(T.clients.map(c => c.id)); ['requirements', 'reminders', 'events', 'client_doc_types'].forEach(k => T[k] = T[k].filter(x => !x.client_id || ids.has(x.client_id))); T.inbox.forEach(m => { if (m.client_id && !ids.has(m.client_id)) m.client_id = null; }); } },
  async rpc(fn, a) { return RPC[fn](a); },
+ async fn(name, body) { // napodobnenie serverovej funkcie rozhovoru
+  const o = T.members.find(m => m.user_id === user.id).office_id; const at = now();
+  T.chat_messages.push({ id: uid(), office_id: o, role: 'user', content: body.message, actions: [], created_at: at });
+  await new Promise(r => setTimeout(r, 400));
+  let reply = 'Za toto obdobie chýbajú podklady 3 klientom. Najviac chýba **Kvetinárstvo Margaréta**.', actions = [];
+  if (/zapamätaj/i.test(body.message)) { T.handbook.push({ id: uid(), office_id: o, text: body.message.replace(/,? ?zapamätaj si to\.?/i, '.'), source: 'rozhovor', active: true, created_at: now() }); actions = [{ tool: 'zapamataj_si', ok: true, text: 'Zapamätané' }]; reply = 'Rozumiem, zapísal som si to do pracovnej príručky.'; }
+  const m = { id: uid(), office_id: o, role: 'assistant', content: reply, actions, created_at: now() }; T.chat_messages.push(m); return { reply, actions, message: m }; },
  async upload(path, file) { files[path] = file.name; },
  async url() { return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#fff"/><text x="40" y="80" font-size="28">Ukážkový doklad</text></svg>'); }
 };
