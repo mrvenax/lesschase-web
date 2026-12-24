@@ -131,3 +131,10 @@ Deno.test("Gemini: podpis volania sa vracia späť a pri limite nastúpi zálož
   const c = bodies[2].contents;
   eq(c[c.length - 2].parts[0].thoughtSignature, "SIG");
 });
+
+Deno.test("Gemini neodpovedá včas → AIBusy", async () => {
+  const f = (() => Promise.reject(new DOMException("x", "TimeoutError"))) as unknown as typeof fetch;
+  let thrown = "";
+  try { await geminiModel("K", undefined, f)("s", [], []); } catch (e) { thrown = (e as Error).constructor.name; }
+  eq(thrown, "AIBusy");
+});
