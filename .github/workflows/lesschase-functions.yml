@@ -58,3 +58,9 @@ jobs:
               "https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent")
             echo "$m: HTTP $code $(jq -c '[.error.status, (.error.details[]?.violations[]? | {quotaId, quotaValue})]' /tmp/r.json)"
           done
+      - name: Skúška čítania vymysleného skenu
+        if: steps.cfg.outputs.ok == 'true' && env.GEMINI_API_KEY != ''
+        continue-on-error: true
+        run: |
+          pip install -q -r worker/requirements.txt
+          python worker/check_ai.py
