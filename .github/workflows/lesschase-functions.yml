@@ -34,7 +34,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.cfg.outputs.ok == 'true'
         with:
-          version: latest
+          version: 3.7.0
       - name: Tajné údaje funkcie
         if: steps.cfg.outputs.ok == 'true'
         run: |
@@ -44,7 +44,7 @@ jobs:
           [ -n "$ANTHROPIC_API_KEY" ] && args+=("ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY")
           [ -n "$LESSCHASE_AI_PROVIDER" ] && args+=("LESSCHASE_AI_PROVIDER=$LESSCHASE_AI_PROVIDER")
           [ -n "$LESSCHASE_CHAT_MODEL" ] && args+=("LESSCHASE_CHAT_MODEL=$LESSCHASE_CHAT_MODEL")
-          supabase secrets set --project-ref "$PROJECT_REF" "${args[@]}"
+          supabase secrets set --yes --project-ref "$PROJECT_REF" "${args[@]}"
       - name: Nasadiť funkciu
         if: steps.cfg.outputs.ok == 'true'
-        run: supabase functions deploy lesschase-chat --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+        run: supabase functions deploy lesschase-chat --yes --project-ref "$PROJECT_REF" --no-verify-jwt --use-api

@@ -381,3 +381,15 @@ def test_gemini_request_shape(monkeypatch):
     assert "pravidlo" in body["contents"][0]["parts"][0]["text"] and "streda" in body["contents"][0]["parts"][0]["text"]
     assert A.from_env({"GEMINI_API_KEY": "k"}).provider == "gemini"
     assert A.from_env({}) is None
+
+
+def test_free_gemini_reads_only_known_clients(env, monkeypatch):
+    monkeypatch.delenv("LESSCHASE_AI_PAID", raising=False)
+    photo = b"\xff\xd8" + os.urandom(40_000)
+    FakeIMAP.messages = [mail("Neznámy <x@firma.sk>", "Doklad", "cudzie.jpg", photo, "image/jpeg"),
+                         mail("uctovnictvo@novakstavby.sk", "foto", "klient.jpg", photo, "image/jpeg")]
+    ai = FakeAI()
+    ai.provider = "gemini"
+    run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ), ai)
+    assert [c[1] for c in ai.calls] == ["klient.jpg"]
+    assert env["db"].execute("select count(*) from inbox where processed").fetchone()[0] == 2

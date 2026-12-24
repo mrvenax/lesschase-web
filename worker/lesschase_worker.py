@@ -205,6 +205,12 @@ class Worker:
     def use_ai(self, o) -> bool:
         return bool(self.ai) and bool(o["ai_enabled"]) and not self.ai_down
 
+    def ai_may_read(self, o, row) -> bool:
+        """Bezplatné Gemini: Google môže obsah čítať, preto doň idú len doklady od klientov zadaných v aplikácii."""
+        if getattr(self.ai, "provider", "") != "gemini" or os.environ.get("LESSCHASE_AI_PAID") == "1":
+            return True
+        return bool(row["client_id"] or self.client_by_sender(o, (row["from_email"] or "").lower()))
+
     def ai_call(self, fn, *a, **k):
         try:
             return fn(*a, **k)
@@ -435,7 +441,7 @@ class Worker:
                            clients=clients, types=types, today=self.today, own_ico=own_ico,
                            known_client_id=str(row["client_id"]) if row["client_id"] else None)
             fields = []
-            if self.use_ai(o) and first is not None and first["size"] <= 15 * 1024 * 1024:
+            if self.use_ai(o) and first is not None and self.ai_may_read(o, row) and first["size"] <= 15 * 1024 * 1024:
                 try:
                     blob = self.storage.get(first["storage_path"])
                 except Exception as e:
