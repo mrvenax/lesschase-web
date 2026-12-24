@@ -236,12 +236,16 @@ export function geminiModel(key: string, model = "gemini-3.8-flash", f: Fetch = 
     });
     const r = await f(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
+      signal: AbortSignal.timeout(20000), // preťažený model vie odpovedať až po 2 minútach
       headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] }, contents,
         tools: [{ functionDeclarations: tools.map((t) => ({ name: t.name, description: t.description, parameters: geminiSchema(t.parameters) })) }],
         generationConfig: { temperature: 0.3 },
       }),
+    }).catch((e) => {
+      if (e?.name === "TimeoutError") throw new AIBusy(`Gemini ${model}: bez odpovede do 20 s`);
+      throw e;
     });
     if (r.status === 429 || r.status >= 500) throw new AIBusy(`Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 300)}`);
     if (!r.ok) throw new Error(`Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 300)}`);
