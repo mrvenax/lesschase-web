@@ -393,3 +393,25 @@ def test_free_gemini_reads_only_known_clients(env, monkeypatch):
     run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ), ai)
     assert [c[1] for c in ai.calls] == ["klient.jpg"]
     assert env["db"].execute("select count(*) from inbox where processed").fetchone()[0] == 2
+
+
+def test_gemini_retries_short_outage(monkeypatch):
+    import ai as A
+
+    class Sess:
+        def __init__(self, codes):
+            self.codes, self.n = codes, 0
+
+        def post(self, *a, **k):
+            self.n += 1
+            code = self.codes[self.n - 1]
+            return type("R", (), {"status_code": code, "json": lambda _: {"candidates": [{"content": {"parts": [{"text": '{"a":1}'}]}}]}})()
+
+    monkeypatch.setattr(A.GeminiAI, "retry", (0, 0))
+    ok = Sess([503, 503, 200])
+    assert A.GeminiAI("K", session=ok, pause=0)._call([], A.DOC_SCHEMA) == {"a": 1} and ok.n == 3
+    for codes, n in ([503] * 3, 3), ([429], 1):
+        s = Sess(codes)
+        with pytest.raises(A.AIUnavailable):
+            A.GeminiAI("K", session=s, pause=0)._call([], A.DOC_SCHEMA)
+        assert s.n == n

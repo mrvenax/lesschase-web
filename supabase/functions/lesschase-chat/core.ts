@@ -20,7 +20,7 @@ export interface Db {
   setMode(mode: string): Promise<void>;
 }
 export type Action = { tool: string; ok: boolean; text: string };
-export type ToolCall = { name: string; args: Record<string, unknown> };
+export type ToolCall = { name: string; args: Record<string, unknown>; signature?: string };
 export type Turn = { text: string; calls: ToolCall[] };
 // Model dostane celú konverzáciu (vrátane výsledkov nástrojov) a vráti text alebo volania nástrojov.
 export type Model = (system: string, convo: ConvoItem[], tools: ToolDef[]) => Promise<Turn>;
@@ -229,7 +229,8 @@ function geminiSchema(x: unknown): unknown {
 export function geminiModel(key: string, model = "gemini-3.8-flash", f: Fetch = fetch): Model {
   return async (system, convo, tools) => {
     const contents = convo.map((c) => {
-      if ("calls" in c) return { role: "model", parts: c.calls.map((k) => ({ functionCall: { name: k.name, args: k.args } })) };
+      if ("calls" in c) return { role: "model", // Gemini 3 vyžaduje vrátiť podpis volania nástroja, inak požiadavku odmietne (400).
+        parts: c.calls.map((k) => ({ functionCall: { name: k.name, args: k.args }, ...(k.signature ? { thoughtSignature: k.signature } : {}) })) };
       if (c.role === "tool") return { role: "user", parts: c.results.map((r) => ({ functionResponse: { name: r.name, response: r.result } })) };
       return { role: c.role === "assistant" ? "model" : "user", parts: [{ text: c.text }] };
     });
@@ -242,13 +243,14 @@ export function geminiModel(key: string, model = "gemini-3.8-flash", f: Fetch = 
         generationConfig: { temperature: 0.3 },
       }),
     });
-    if (r.status === 429 || r.status >= 500) throw new AIBusy(`Gemini ${r.status}`);
-    if (!r.ok) throw new Error(`Gemini ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    if (r.status === 429 || r.status >= 500) throw new AIBusy(`Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    if (!r.ok) throw new Error(`Gemini ${model} ${r.status}: ${(await r.text()).slice(0, 300)}`);
     const data = await r.json();
     const parts = data?.candidates?.[0]?.content?.parts || [];
     return {
       text: parts.filter((p: { text?: string }) => p.text).map((p: { text: string }) => p.text).join(""),
-      calls: parts.filter((p: { functionCall?: ToolCall }) => p.functionCall).map((p: { functionCall: ToolCall }) => ({ name: p.functionCall.name, args: p.functionCall.args || {} })),
+      calls: parts.filter((p: { functionCall?: ToolCall }) => p.functionCall).map((p: { functionCall: ToolCall; thoughtSignature?: string }) =>
+        ({ name: p.functionCall.name, args: p.functionCall.args || {}, ...(p.thoughtSignature ? { signature: p.thoughtSignature } : {}) })),
     };
   };
 }
@@ -285,12 +287,26 @@ export function claudeModel(key: string, model = "claude-haiku-5-5", f: Fetch = 
   };
 }
 
+// Keď je prvý model preťažený alebo má vyčerpaný limit, ten istý krok skúsi ďalší.
+export function withBackup(models: Model[]): Model {
+  let from = 0; // v rámci jedného rozhovoru sa už nevracia k preťaženému modelu
+  return async (system, convo, tools) => {
+    for (;;) {
+      try { return await models[from](system, convo, tools); } catch (e) {
+        if (!(e instanceof AIBusy) || from >= models.length - 1) throw e;
+        console.error(e.message);
+        from++;
+      }
+    }
+  };
+}
+
 export function modelFromEnv(env: (k: string) => string | undefined, f: Fetch = fetch): Model | null {
   const g = (env("GEMINI_API_KEY") || "").trim(), a = (env("ANTHROPIC_API_KEY") || "").trim();
   let p = (env("LESSCHASE_AI_PROVIDER") || "").trim().toLowerCase();
   const m = (env("LESSCHASE_CHAT_MODEL") || "").trim() || undefined;
   if (!p) p = g ? "gemini" : a ? "anthropic" : "";
-  if (p === "gemini" && g) return geminiModel(g, m, f);
+  if (p === "gemini" && g) return m ? geminiModel(g, m, f) : withBackup([geminiModel(g, undefined, f), geminiModel(g, "gemini-3.5-flash-lite", f)]);
   if (p === "anthropic" && a) return claudeModel(a, m, f);
   return null;
 }

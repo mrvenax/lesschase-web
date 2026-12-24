@@ -29,3 +29,23 @@ jobs:
             psql "$DB" -v ON_ERROR_STOP=1 --single-transaction -f "$f"
             psql "$DB" -v ON_ERROR_STOP=1 -qc "insert into public.app_migrations(name) values ('$n')"
           done
+      - name: Token na spúšťanie robota
+        env:
+          TOKEN: ${{ secrets.LESSCHASE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$LESSCHASE_DB_PASSWORD" ] || [ -z "$TOKEN" ]; then echo "Chýba LESSCHASE_DISPATCH_TOKEN, preskakujem."; exit 0; fi
+          export PGPASSWORD="$(printf %s "$LESSCHASE_DB_PASSWORD" | tr -d '[:space:]')"
+          run() { psql "host=$LESSCHASE_DB_HOST port=5432 user=$LESSCHASE_DB_USER dbname=postgres sslmode=require" -v ON_ERROR_STOP=1 "$@"; }
+          run -q -o /dev/null <<'SQL'
+          \getenv t TOKEN
+          select set_config('lc.t', btrim(:'t'), false);
+          do $$ declare v uuid; begin
+            select id into v from vault.secrets where name = 'lesschase_github_token';
+            if v is null then perform vault.create_secret(current_setting('lc.t'), 'lesschase_github_token');
+            else perform vault.update_secret(v, current_setting('lc.t')); end if;
+          end $$;
+          SQL
+          run -q -o /dev/null -c "select private.trigger_worker()"
+          sleep 8
+          echo "Odpoveď GitHubu (204 = v poriadku):"
+          run -tAc "select status_code, error_msg from net._http_response order by id desc limit 1"

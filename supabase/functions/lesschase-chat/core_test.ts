@@ -1,4 +1,4 @@
-import { chat, type Db, fallback, findClient, findType, geminiModel, type Model, type Snapshot, systemPrompt } from "./core.ts";
+import { chat, type Db, fallback, findClient, findType, geminiModel, type Model, type Snapshot, systemPrompt, modelFromEnv } from "./core.ts";
 
 const eq = (a: unknown, b: unknown, msg = "") => {
   if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${msg} očakávané ${JSON.stringify(b)}, je ${JSON.stringify(a)}`);
@@ -114,4 +114,20 @@ Deno.test("Gemini preťažená → AIBusy", async () => {
 Deno.test("odpoveď bez AI ukáže stav", () => {
   const t = fallback(snap(), "AI nie je zapnutá.");
   ok(t.includes("chýbajú podklady 2 klientom") && t.includes("Novák Stavby s.r.o.: bankový výpis") && t.includes("1 otázka"), t);
+});
+
+Deno.test("Gemini: podpis volania sa vracia späť a pri limite nastúpi záložný model", async () => {
+  const urls: string[] = [], bodies: { contents: { parts: Record<string, unknown>[] }[] }[] = [];
+  const f = (async (u: string, init: RequestInit) => {
+    urls.push(u.split("/models/")[1]); bodies.push(JSON.parse(init.body as string));
+    if (u.includes("gemini-3.8-flash:")) return new Response("quota", { status: 429 });
+    const parts = bodies.length === 2 ? [{ functionCall: { name: "priprav_urgencie", args: {} }, thoughtSignature: "SIG" }] : [{ text: "Hotovo." }];
+    return new Response(JSON.stringify({ candidates: [{ content: { parts } }] }));
+  }) as typeof fetch;
+  const m = modelFromEnv((k) => k === "GEMINI_API_KEY" ? "K" : undefined, f)!;
+  const r = await chat(snap(), fakeDb().db, m, "Priprav urgencie");
+  eq(r.reply, "Hotovo.");
+  eq(urls, ["gemini-3.8-flash:generateContent", "gemini-3.5-flash-lite:generateContent", "gemini-3.5-flash-lite:generateContent"]);
+  const c = bodies[2].contents;
+  eq(c[c.length - 2].parts[0].thoughtSignature, "SIG");
 });
