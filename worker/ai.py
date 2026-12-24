@@ -124,6 +124,8 @@ class GeminiAI:
         self.pause = pause  # bezplatná úroveň: ~15 požiadaviek za minútu
         self._last = 0.0
 
+    retry = (5, 15)  # sekundy pred ďalším pokusom
+
     def _call(self, parts, schema):
         wait = self._last + self.pause - time.monotonic()
         if wait > 0:
@@ -132,8 +134,14 @@ class GeminiAI:
         body = {"contents": [{"role": "user", "parts": parts}],
                 "generationConfig": {"responseMimeType": "application/json", "responseSchema": to_gemini_schema(schema),
                                      "temperature": 0.1}}
-        r = self.s.post(self.URL.format(model=self.model), json=body, timeout=120,
-                        headers={"x-goog-api-key": self.key, "Content-Type": "application/json"})
+        for delay in (*self.retry, None):
+            r = self.s.post(self.URL.format(model=self.model), json=body, timeout=120,
+                            headers={"x-goog-api-key": self.key, "Content-Type": "application/json"})
+            # 5xx je krátke preťaženie u Googlu; pri 429 (limit) opakovanie nepomôže
+            if delay is None or r.status_code not in (500, 502, 503, 504):
+                break
+            time.sleep(delay)
+        self._last = time.monotonic()
         if r.status_code in (429, 500, 502, 503, 504):
             raise AIUnavailable(f"Gemini {r.status_code}")
         if r.status_code >= 300:
