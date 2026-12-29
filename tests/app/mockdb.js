@@ -61,6 +61,11 @@ const RPC = {
   if (o.action === 'confirm') RPC.confirm_inbox({ p_id: q.inbox_id, p_client: o.client_id, p_doc_type: o.doc_type_id, p_period: o.period });
   if (o.action === 'ignore') Object.assign(T.inbox.find(m => m.id === q.inbox_id), { status: 'ignorovane' });
   Object.assign(q, { status: 'zodpovedana', answer: o.label }); return o.action; },
+ work_report({ p_office }) { const P = {}, g = p => P[p] = P[p] || { period: p, docs_auto: 0, docs_confirmed: 0, docs_fixed: 0, reminders_sent: 0, reminders_approved: 0 };
+  T.inbox.filter(m => m.office_id === p_office && m.robot && m.period && m.source !== 'rucne' && ['priradene', 'potvrdene', 'vratene'].includes(m.status)).forEach(m => {
+   const same = m.robot.join() === [m.client_id, m.doc_type_id, m.period].join(); g(m.period)[!same ? 'docs_fixed' : m.status === 'priradene' ? 'docs_auto' : 'docs_confirmed']++; });
+  T.reminders.filter(r => r.office_id === p_office && r.status === 'odoslana').forEach(r => { const x = g(r.period); x.reminders_sent++; if (r.approved_at !== r.created_at) x.reminders_approved++; });
+  return Object.values(P).sort((a, b) => a.period < b.period ? 1 : -1).slice(0, 12); },
  reset_mailbox_sync({ p_office }) { Object.assign(T.mailbox.find(m => m.office_id === p_office), { last_uid: 0, last_error: '' }); }
 };
 const clone = x => JSON.parse(JSON.stringify(x));
