@@ -129,7 +129,8 @@ button.sb:hover{border-color:var(--wt)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:start}
 .two p+p{margin-top:14px}
 .two>div>p{color:var(--mute)}
-.two h2+p{margin-top:16px}
+.two h2+p,.two h3+p{margin-top:16px}
+.two h3{font-size:22px;font-weight:700}
 .states{padding:0;list-style:none;border-top:2px solid var(--ink)}
 .states li{padding:14px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:4px 18px}
 .states span{color:var(--mute);font-size:16px}
