@@ -109,7 +109,7 @@ def env(tmp_path, monkeypatch):
     db = psycopg.connect(url, autocommit=True)
     for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql",
               "supabase/migrations/20261229000000_urgencie.sql", "supabase/migrations/20261229120000_neurgovat_pred.sql",
-              "supabase/migrations/20261229210000_prinos.sql"):
+              "supabase/migrations/20261229210000_prinos.sql", "supabase/migrations/20261229220000_mazanie_a_prava.sql"):
         db.execute(open(os.path.join(ROOT, f), encoding="utf-8").read())
     db.execute("grant select, insert, update, delete on all tables in schema public to service_role")
     uid = "00000000-0000-0000-0000-00000000000a"
@@ -563,3 +563,24 @@ def test_work_report_counts_real_records(env):
     assert report() == (1, 1, 0)
     db.execute("select public.confirm_inbox(%s,%s,%s,'2026-11')", (rows[1][0], env["kvety"], env["types"]["bv"]))
     assert report() == (0, 1, 1)
+
+
+def test_folder_with_diacritics(env, monkeypatch):
+    assert W.imap_folder("INBOX") == '"INBOX"'
+    assert W.imap_folder("Účtovníctvo") == '"&ANoBDQ-tovn&AO0-ctvo"'
+    assert W.imap_folder('A & "B"') == '"A &- \\"B\\""'
+    asked = []
+    monkeypatch.setattr(FakeIMAP, "select", lambda self, f, readonly=False: (f.encode("ascii"), asked.append(f), ("NO", [b""]))[2])
+    env["db"].execute("update mailbox set imap_folder='Účtovníctvo'")
+    run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ))
+    assert asked == ['"&ANoBDQ-tovn&AO0-ctvo"']
+    assert "Účtovníctvo" in env["db"].execute("select last_error from mailbox").fetchone()[0]
+
+
+def test_client_with_history_can_be_deleted(env):
+    db = env["db"]
+    db.execute("insert into events(office_id, client_id, kind, text) values (%s,%s,'info','x')", (env["office"], env["novak"]))
+    with pytest.raises(psycopg.errors.RaiseException):
+        db.execute("delete from events")
+    db.execute("delete from clients where id=%s", (env["novak"],))
+    assert db.execute("select count(*) from events").fetchone()[0] == 0

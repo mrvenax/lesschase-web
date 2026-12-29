@@ -138,6 +138,13 @@ def safe_name(name: str) -> str:
     return base[:80] or "subor"
 
 
+def imap_folder(name: str) -> str:
+    """Názov priečinka pre IMAP: diakritika ide v upravenom UTF-7 (RFC 3501)."""
+    out = re.sub(r"[^\x20-\x7e]+", lambda m: "&" + base64.b64encode(m[0].encode("utf-16-be")).decode().rstrip("=").replace("/", ",") + "-",
+                 name.replace("&", "&-"))
+    return '"' + out.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
 def decode_header(v) -> str:
     return str(v or "").strip()
 
@@ -282,7 +289,7 @@ class Worker:
             except imaplib.IMAP4.error:
                 self.q("update public.mailbox set last_error=%s where office_id=%s", (IMAP_ERR, o["id"]))
                 return
-            typ, data = imap.select(f'"{mb["imap_folder"]}"', readonly=True)
+            typ, data = imap.select(imap_folder(mb["imap_folder"]), readonly=True)
             if typ != "OK":
                 self.q("update public.mailbox set last_error=%s where office_id=%s", (f"Priečinok {mb['imap_folder']} v schránke neexistuje.", o["id"]))
                 return
