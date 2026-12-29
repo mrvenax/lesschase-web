@@ -21,6 +21,6 @@ print("VÝSLEDOK:", "správne (bankový výpis, 2026-12)" if ok else "NESPRÁVNE
 
 with open(os.path.join(os.path.dirname(__file__), "tests", "vypis-foto.jpg"), "rb") as f:
     st = P.statement_from_ai(a.read_statement(f.read(), "image/jpeg", "vypis-foto.jpg") or {})
-got = [(str(p.amount), p.vs) for p in st.payments] if st else None
+got = [(f"{p.amount:.2f}", p.vs) for p in st.payments] if st else None
 print("výpis z fotky:", got, "zostatky sedia" if st and st.verified else "zostatky nesedia")
 sys.exit(0 if ok and st and st.verified and [g[0] for g in got] == ["-246.00", "300.00", "-84.50", "-5.00"] else 1)
