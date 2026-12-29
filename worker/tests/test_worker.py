@@ -16,7 +16,7 @@ HERE = os.path.dirname(__file__)
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "worker"))
 import lesschase_worker as W  # noqa: E402
-from classify import default_period, find_icos, find_periods  # noqa: E402
+from classify import classify, default_period, find_icos, find_periods, open_periods  # noqa: E402
 
 PG = os.environ.get("LESSCHASE_TEST_PG", "postgresql://postgres:pg@localhost/postgres")
 TZ = W.TZ
@@ -107,7 +107,8 @@ def env(tmp_path, monkeypatch):
         admin.execute(f"create database {dbname}")
     url = PG.rsplit("/", 1)[0] + "/" + dbname
     db = psycopg.connect(url, autocommit=True)
-    for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql"):
+    for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql",
+              "supabase/migrations/20261229000000_urgencie.sql"):
         db.execute(open(os.path.join(ROOT, f), encoding="utf-8").read())
     db.execute("grant select, insert, update, delete on all tables in schema public to service_role")
     uid = "00000000-0000-0000-0000-00000000000a"
@@ -415,3 +416,49 @@ def test_gemini_retries_short_outage(monkeypatch):
         with pytest.raises(A.AIUnavailable):
             A.GeminiAI("K", session=s, pause=0)._call([], A.DOC_SCHEMA)
         assert s.n == n
+
+
+def test_mail_with_more_attachments_is_split(env):
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"], m["Message-ID"] = "uctovnictvo@novakstavby.sk", "kancelaria@test.sk", "Faktúra a výpis", "<viac@test>"
+    m["Date"] = "Mon, 07 Dec 2026 10:00:00 +0100"
+    m.set_content("Posielam.")
+    inv = pdf_bytes(["FAKTURA 12", "Dodavatel ICO: 99000002", "Odberatel ICO: 36811274", "Datum dodania: 20.11.2026"])
+    st = pdf_bytes(["VYPIS Z UCTU", "Majitel uctu ICO: 36811274", "Obdobie: 1.11.2026 - 30.11.2026"])
+    m.add_attachment(st, maintype="application", subtype="pdf", filename="vypis.pdf")
+    m.add_attachment(inv, maintype="application", subtype="pdf", filename="faktura.pdf")
+    FakeIMAP.messages = [m.as_bytes()]
+    run(env, datetime(2026, 12, 7, 8, 0, tzinfo=TZ))
+    env["db"].execute("update mailbox set last_uid=0")  # opätovné načítanie schránky nesmie nič zdvojiť
+    run(env, datetime(2026, 12, 7, 8, 10, tzinfo=TZ))
+    got = env["db"].execute("select d.key, i.period, i.status from inbox i join doc_types d on d.id=i.doc_type_id order by d.key").fetchall()
+    assert got == [("bv", "2026-11", "priradene"), ("pf", "2026-11", "priradene")]
+
+
+def test_periods_around_the_20th():
+    assert open_periods(date(2027, 1, 15)) == ["2026-12"]
+    assert open_periods(date(2027, 1, 25)) == ["2026-12", "2027-01"]
+    kw = dict(from_email="", subject="", filename="f.pdf", clients=[], types=[], today=date(2027, 1, 8))
+    assert classify(text="Vystavené 5.1.2027", **kw).period == "2027-01"
+    assert classify(text="Dodané 28.12.2026, splatné 11.1.2027", **kw).period == "2026-12"
+
+
+def test_document_waiting_for_confirmation_is_not_chased(env):
+    db = env["db"]
+    period = db.execute("select to_char(current_date - interval '2 months','YYYY-MM')").fetchone()[0]
+    db.execute("select ensure_period(%s,%s)", (env["office"], period))
+    db.execute("insert into inbox(office_id,client_id,doc_type_id,period,status,processed) values (%s,%s,%s,%s,'na_potvrdenie',true)",
+               (env["office"], env["novak"], env["types"]["pf"], period))
+    db.execute("select prepare_reminders(%s,%s,true)", (env["office"], period))
+    body = db.execute("select body from reminders where client_id=%s", (env["novak"],)).fetchone()[0]
+    assert "prijaté faktúry" not in body and "bankový výpis" in body
+
+
+def test_invoice_direction_follows_ico_not_ai(env):
+    class AI(FakeAI):
+        def read_document(self, *a, **k):
+            return {"doc_type": "pf", "doc_type_sure": True, "summary": "Faktúra", "supplier_ico": "36811274", "customer_ico": "99000004", "period": "2026-11"}
+    pdf = pdf_bytes(["FAKTURA 55", "Dodavatel ICO: 36811274", "Odberatel ICO: 99000004", "Datum dodania: 20.11.2026"])
+    FakeIMAP.messages = [mail("uctovnictvo@novakstavby.sk", "Doklad", "faktura.pdf", pdf)]
+    run(env, datetime(2026, 12, 7, 8, 0, tzinfo=TZ), ai=AI())
+    assert env["db"].execute("select d.key from inbox i join doc_types d on d.id=i.doc_type_id").fetchone()[0] == "vf"

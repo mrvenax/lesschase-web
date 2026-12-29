@@ -1,0 +1,57 @@
+# Testy robota a prechod celým mesiacom s vymyslenými klientmi. Živej databázy ani schránky sa nedotýka.
+name: LessChase – testy robota
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["worker/**", "supabase/migrations/**", "tests/sql/**", ".github/workflows/lesschase-tests.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pg
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      TZ: Europe/Bratislava
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r worker/requirements.txt pytest reportlab pillow
+      - name: Testy
+        run: python -m pytest -q worker/tests
+      - name: Príprava skúšky mesiaca
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq faketime postgresql-16 >/dev/null
+      - name: Celý mesiac bez AI
+        run: python worker/sim_month.py
+  mesiac-s-ai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      TZ: Europe/Bratislava
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r worker/requirements.txt pytest reportlab pillow
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq faketime postgresql-16 >/dev/null
+      - name: Celý mesiac so skutočnou AI
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LESSCHASE_AI_PROVIDER: ${{ vars.LESSCHASE_AI_PROVIDER }}
+          LESSCHASE_AI_MODEL: ${{ vars.LESSCHASE_AI_MODEL }}
+        run: if [ -n "$GEMINI_API_KEY" ]; then python worker/sim_month.py; else echo "Bez kľúča, preskakujem."; fi

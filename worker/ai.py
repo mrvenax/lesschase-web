@@ -87,6 +87,7 @@ def msg_prompt(text, subject, client_name, missing, types, today, handbook) -> s
         "- netreba: niektoré podklady tento mesiac nemá (vyplň not_needed kľúčmi)\n"
         "- otazka: pýta sa niečo kancelárie\n- ine: nič z toho\n"
         "needs_office = true pri otázke, sťažnosti, poslal_inak alebo čomkoľvek, čo musí posúdiť človek.\n"
+        "needs_office = false, ak klient len sľubuje poslať podklady alebo oznamuje, že niečo tento mesiac nemá: to vybavíš sám a kanceláriu sa nepýtaš.\n"
         f"Dnes je {today.isoformat()} ({['pondelok','utorok','streda','štvrtok','piatok','sobota','nedeľa'][today.weekday()]}).\n"
         f"Typy podkladov: {kinds}.\nKlient: {client_name}. Chýba mu: {', '.join(missing) or 'nič'}.\n"
         + handbook_text(handbook)
