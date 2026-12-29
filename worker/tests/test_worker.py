@@ -110,7 +110,7 @@ def env(tmp_path, monkeypatch):
     for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql",
               "supabase/migrations/20261229000000_urgencie.sql", "supabase/migrations/20261229120000_neurgovat_pred.sql",
               "supabase/migrations/20261229210000_prinos.sql", "supabase/migrations/20261229220000_mazanie_a_prava.sql",
-              "supabase/migrations/20261229230000_platby.sql"):
+              "supabase/migrations/20261229230000_platby.sql", "supabase/migrations/20261230000000_prinos_platby.sql"):
         db.execute(open(os.path.join(ROOT, f), encoding="utf-8").read())
     db.execute("grant select, insert, update, delete on all tables in schema public to service_role")
     uid = "00000000-0000-0000-0000-00000000000a"

@@ -276,7 +276,7 @@ a.sync:hover{border-color:var(--ln2)}
 .ct.wr{min-width:0}
 .wr td:first-child{white-space:normal}
 @media(max-width:600px){.wr th,.wr td{padding:11px 8px}.wr th:first-child,.wr td:first-child{padding-left:16px}.wr th:last-child,.wr td:last-child{padding-right:16px}.wr{font-size:14px}}
-@media(max-width:600px){.wr.obd th:last-child,.wr.obd td:last-child{display:none}}
+@media(max-width:600px){.wr.obd th:last-child,.wr.obd td:last-child,.wr.obd th:nth-child(3),.wr.obd td:nth-child(3){display:none}}
 
 /* platby z výpisu */
 .d-ciastocne{color:var(--sky);border-color:color-mix(in srgb,var(--sky) 45%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--sky) 26%,transparent) 50%,transparent 50%)}
