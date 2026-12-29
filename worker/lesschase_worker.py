@@ -42,7 +42,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 sys.path.insert(0, os.path.dirname(__file__))
-from classify import Client, DocType, classify, default_period, find_icos, norm  # noqa: E402
+from classify import Client, DocType, classify, default_period, find_icos, norm, open_periods  # noqa: E402
 import ai as ailib  # noqa: E402
 
 TZ = ZoneInfo("Europe/Bratislava")
@@ -308,22 +308,27 @@ class Worker:
         mid = str(msg.get("Message-ID", "")).strip() or f"uid-{uuid.uuid4()}"
         if not atts:
             return self.store_text_message(o, msg, mid, from_email, from_name)
-        if self.q("select 1 from public.inbox where office_id=%s and message_id=%s", (o["id"], mid)):
-            return 0
         try:
             received = parsedate_to_datetime(str(msg.get("Date")))
         except Exception:
             received = datetime.now(timezone.utc)
-        inbox_id = str(uuid.uuid4())
-        self.q("""insert into public.inbox(id, office_id, source, message_id, from_email, from_name, subject, excerpt, received_at, status, processed)
-                  values (%s,%s,'email',%s,%s,%s,%s,%s,%s,'na_potvrdenie',false)""",
-               (inbox_id, o["id"], mid, from_email, from_name[:200], str(msg.get("Subject", ""))[:300], body_excerpt(msg), received))
-        for i, (fn, mime, data) in enumerate(atts):
-            path = f"{o['id']}/email/{inbox_id}/{i + 1}-{safe_name(fn)}"
+        # každá príloha je samostatný doklad – v jednom maile býva faktúra aj výpis
+        new = 0
+        for i, (fn, mime, data) in enumerate(atts, 1):
+            key = mid if len(atts) == 1 else f"{mid} #{i}"
+            if self.q("select 1 from public.inbox where office_id=%s and message_id in (%s,%s)", (o["id"], mid, key)):
+                continue
+            inbox_id = str(uuid.uuid4())
+            path = f"{o['id']}/email/{inbox_id}/1-{safe_name(fn)}"
             self.storage.put(path, data, mime)
-            self.q("insert into public.attachments(office_id, inbox_id, filename, mime, size, storage_path) values (%s,%s,%s,%s,%s,%s)",
-                   (o["id"], inbox_id, fn[:200], mime[:100], len(data), path))
-        return 1
+            with self.db.transaction():
+                self.q("""insert into public.inbox(id, office_id, source, message_id, from_email, from_name, subject, excerpt, received_at, status, processed)
+                          values (%s,%s,'email',%s,%s,%s,%s,%s,%s,'na_potvrdenie',false)""",
+                       (inbox_id, o["id"], key, from_email, from_name[:200], str(msg.get("Subject", ""))[:300], body_excerpt(msg), received))
+                self.q("insert into public.attachments(office_id, inbox_id, filename, mime, size, storage_path) values (%s,%s,%s,%s,%s,%s)",
+                       (o["id"], inbox_id, fn[:200], mime[:100], len(data), path))
+            new += 1
+        return new
 
     def client_by_sender(self, o, sender: str):
         if not sender:
@@ -358,11 +363,15 @@ class Worker:
                       "where i.office_id=%s and i.kind='sprava' and not i.processed order by i.received_at limit 30", (o["id"],))
         if not rows:
             return
-        period = default_period(self.today)
+        current = default_period(self.today)
         types = [DocType(str(t["id"]), t["key"], t["label"], t["keywords"])
                  for t in self.q("select * from public.doc_types where office_id=%s order by position", (o["id"],))]
         hb = self.handbook(o)
         for m in rows:
+            # po 20. dni sa odpoveď týka ešte minulého mesiaca, kým v ňom klientovi niečo chýba
+            period = next((p for p in open_periods(self.today) if self.q(
+                "select 1 from public.requirements where client_id=%s and period=%s and status in ('chyba','vratene') limit 1",
+                (m["client_id"], p))), current)
             missing = [r["label"] for r in self.q(
                 "select d.label from public.requirements r join public.doc_types d on d.id=r.doc_type_id "
                 "where r.client_id=%s and r.period=%s and r.status in ('chyba','vratene') order by d.position", (m["client_id"], period))]
@@ -438,7 +447,7 @@ class Worker:
                     except Exception as e:
                         log("súbor:", e)
             res = classify(from_email=row["from_email"], subject=row["subject"], filename=" ".join(names), text=text,
-                           clients=clients, types=types, today=self.today, own_ico=own_ico,
+                           clients=clients, types=types, today=self.today, own_ico=own_ico, shared_subject=" #" in row["message_id"],
                            known_client_id=str(row["client_id"]) if row["client_id"] else None)
             fields = []
             if self.use_ai(o) and first is not None and self.ai_may_read(o, row) and first["size"] <= 15 * 1024 * 1024:
@@ -480,6 +489,9 @@ class Worker:
     def ask_about_doc(self, o, row, res, cname, tname):
         who = row["from_name"] or row["from_email"] or "klient"
         what = f"„{row['subject']}“" if row["subject"] else "bez predmetu"
+        if " #" in row["message_id"]:  # mail s viacerými prílohami: povedať, o ktorú ide
+            f = self.q("select filename from public.attachments where inbox_id=%s limit 1", (row["id"],))
+            what += f", súbor {f[0]['filename']}" if f else ""
         per = res.period or default_period(self.today)
         plabel = f"{MON[int(per[5:]) - 1]} {per[:4]}"
         opts = []
@@ -539,7 +551,7 @@ class Worker:
             return
         if self.today.weekday() >= 5:
             return
-        n = self.q("select public.prepare_reminders(%s,%s,false) as n", (o["id"], period))[0]["n"]
+        n = sum(self.q("select public.prepare_reminders(%s,%s,false) as n", (o["id"], p))[0]["n"] for p in open_periods(self.today))
         self.q("update public.offices set last_reminder_run=%s where id=%s", (self.today, o["id"]))
         if n:
             log(f"[{o['name']}] pripravené urgencie: {n}")

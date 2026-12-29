@@ -60,6 +60,13 @@ def default_period(today: date) -> str:
     return f"{y:04d}-{m:02d}"
 
 
+def open_periods(today: date) -> list[str]:
+    """Mesiace, ktoré sa práve zbierajú: po 20. dni už beží nový, ale minulý sa ešte dourgúva."""
+    prev = default_period(today.replace(day=1))
+    cur = default_period(today)
+    return [prev] if prev == cur else [prev, cur]
+
+
 def months_between(a: str, b: str) -> int:
     return (int(a[:4]) * 12 + int(a[5:7])) - (int(b[:4]) * 12 + int(b[5:7]))
 
@@ -145,7 +152,7 @@ def match_type(subject: str, filename: str, text: str, types: list[DocType], cli
 
 
 def classify(*, from_email: str, subject: str, filename: str, text: str, clients: list[Client], types: list[DocType],
-             today: date, own_ico: str = "", known_client_id: str | None = None) -> Result:
+             today: date, own_ico: str = "", known_client_id: str | None = None, shared_subject: bool = False) -> Result:
     r = Result()
     client = None
     if known_client_id:
@@ -160,13 +167,20 @@ def classify(*, from_email: str, subject: str, filename: str, text: str, clients
             r.reasons.append(why)
     if client:
         r.client_id = client.id
-    t, pts, why = match_type(subject, filename, text, types, client)
+    # pri maile s viacerými prílohami predmet opisuje všetky naraz, rozhoduje preto najprv samotný súbor
+    t, pts, why = match_type("" if shared_subject else subject, filename, text, types, client)
+    if t is None and shared_subject:
+        t, pts, why = match_type(subject, filename, text, types, client)
+        pts = min(pts, 15)
     if t:
         r.doc_type_id = t.id
         r.confidence += pts
         r.reasons.append(why)
     base = default_period(today)
-    periods = [p for p in find_periods(f"{subject} {filename} {text[:6000]}") if 0 <= months_between(base, p) <= 3 or p == base]
+    found = find_periods(f"{subject} {filename} {text[:6000]}")
+    periods = [p for p in found if 0 <= months_between(base, p) <= 3]
+    if not periods:  # všetky dátumy sú už z bežiaceho mesiaca (napr. prvá januárová faktúra 8. januára)
+        periods = [p for p in found if p == f"{today:%Y-%m}"]
     if periods:
         r.period = Counter(periods).most_common(1)[0][0]
         r.confidence += 10
