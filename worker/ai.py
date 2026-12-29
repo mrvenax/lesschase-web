@@ -38,9 +38,10 @@ DOC_SCHEMA = {
         "total": {"type": "string"},
         "vat": {"type": "string"},
         "period": {"type": "string", "description": "YYYY-MM, za ktorý mesiac doklad je"},
+        "period_sure": {"type": "boolean", "description": "true, len ak mesiac jasne vyplýva z dátumu alebo obdobia uvedeného na doklade"},
     },
     "required": ["doc_type", "doc_type_sure", "summary", "supplier_name", "supplier_ico", "customer_name",
-                 "customer_ico", "number", "issue_date", "delivery_date", "due_date", "total", "vat", "period"],
+                 "customer_ico", "number", "issue_date", "delivery_date", "due_date", "total", "vat", "period", "period_sure"],
     "additionalProperties": False,
 }
 
