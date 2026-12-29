@@ -96,6 +96,8 @@ class Result:
     confidence: int = 0
     reasons: list[str] = field(default_factory=list)
     fields: list[dict] = field(default_factory=list)
+    sender_known: bool = False   # adresa je uložená pri klientovi alebo súbor prišiel cez jeho odkaz
+    period_found: bool = False   # mesiac je z dátumov na doklade, nie len predpoklad
 
 
 def match_client(from_email: str, text: str, clients: list[Client], own_ico: str = "") -> tuple[Client | None, int, str]:
@@ -159,10 +161,12 @@ def classify(*, from_email: str, subject: str, filename: str, text: str, clients
         client = next((c for c in clients if c.id == known_client_id), None)
         if client:
             r.confidence += 60
+            r.sender_known = True
             r.reasons.append(f"Klient {client.name} nahral súbor cez svoj odkaz.")
     if client is None:
         client, pts, why = match_client(from_email, f"{text}", clients, own_ico)
         r.confidence += pts
+        r.sender_known = pts == 60
         if why:
             r.reasons.append(why)
     if client:
@@ -184,6 +188,7 @@ def classify(*, from_email: str, subject: str, filename: str, text: str, clients
     if periods:
         r.period = Counter(periods).most_common(1)[0][0]
         r.confidence += 10
+        r.period_found = True
         r.reasons.append(f"Obdobie podľa dátumov na doklade.")
     else:
         r.period = base
