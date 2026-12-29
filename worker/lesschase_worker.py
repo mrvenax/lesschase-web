@@ -42,7 +42,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 sys.path.insert(0, os.path.dirname(__file__))
-from classify import Client, DocType, classify, default_period, find_icos, norm, open_periods  # noqa: E402
+from classify import Client, DocType, classify, default_period, find_icos, months_between, norm, open_periods  # noqa: E402
 import ai as ailib  # noqa: E402
 
 TZ = ZoneInfo("Europe/Bratislava")
@@ -543,6 +543,9 @@ class Worker:
         p = (ai.get("period") or "").strip()
         if re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", p) and p != res.period:
             res.period = p
+        if self.ai_confirms_period(res, ai, client, clients, types, p):
+            res.confidence += 10
+            res.reasons.append("Odosielateľa poznám a obdobie je na doklade.")
         res.confidence = min(res.confidence, 99)
         labels = [("Typ dokladu", t.label if t else ai.get("doc_type")), ("Dodávateľ", ai.get("supplier_name")),
                   ("IČO dodávateľa", ai.get("supplier_ico")), ("Odberateľ", ai.get("customer_name")),
@@ -550,6 +553,22 @@ class Worker:
                   ("Dátum vystavenia", ai.get("issue_date")), ("Dátum dodania", ai.get("delivery_date")),
                   ("Splatnosť", ai.get("due_date")), ("Suma spolu", ai.get("total")), ("DPH", ai.get("vat"))]
         return [{"label": a, "value": str(b)} for a, b in labels if b]
+
+    def ai_confirms_period(self, res, ai, client, clients, types, p) -> bool:
+        """Sken alebo fotka: mesiac prečítala AI. Ráta sa len pri známom odosielateľovi, istom type a keď IČO neprotirečí."""
+        if not (client and res.sender_known and not res.period_found and ai.get("doc_type_sure") and ai.get("period_sure")
+                and res.doc_type_id and re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", p)):
+            return False
+        if not (0 <= months_between(default_period(self.today), p) <= 3 or p == f"{self.today:%Y-%m}"):
+            return False
+        digits = lambda v: re.sub(r"\D", "", v or "")
+        own, seen = digits(client.ico), {digits(ai.get("supplier_ico")), digits(ai.get("customer_ico"))} - {""}
+        if own in seen:
+            return True
+        if any(digits(c.ico) in seen for c in clients if c.id != client.id):
+            return False  # doklad patrí inému klientovi
+        key = next((t.key for t in types if t.id == res.doc_type_id), "")
+        return not (key in ("pf", "vf") and len(seen) == 2)  # faktúra medzi dvoma cudzími firmami
 
     # 3) urgencie
     def reminders(self, o):

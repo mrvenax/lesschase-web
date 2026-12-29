@@ -462,3 +462,18 @@ def test_invoice_direction_follows_ico_not_ai(env):
     FakeIMAP.messages = [mail("uctovnictvo@novakstavby.sk", "Doklad", "faktura.pdf", pdf)]
     run(env, datetime(2026, 12, 7, 8, 0, tzinfo=TZ), ai=AI())
     assert env["db"].execute("select d.key from inbox i join doc_types d on d.id=i.doc_type_id").fetchone()[0] == "vf"
+
+
+@pytest.mark.parametrize("change, sender, status", [
+    ({}, "uctovnictvo@novakstavby.sk", "priradene"),
+    ({"doc_type_sure": False}, "uctovnictvo@novakstavby.sk", "na_potvrdenie"),
+    ({"period_sure": False}, "uctovnictvo@novakstavby.sk", "na_potvrdenie"),
+    ({"period": "2025-01"}, "uctovnictvo@novakstavby.sk", "na_potvrdenie"),
+    ({"customer_ico": "45903118"}, "uctovnictvo@novakstavby.sk", "na_potvrdenie"),  # IČO iného klienta
+    ({}, "cudzi@gmail.com", "na_potvrdenie"),
+])
+def test_clear_scan_from_known_sender_is_filed_alone(env, change, sender, status):
+    doc = {"doc_type": "bv", "doc_type_sure": True, "summary": "Výpis", "customer_ico": "36811274", "period": "2026-11", "period_sure": True, **change}
+    FakeIMAP.messages = [mail(sender, "", "IMG_1.jpg", b"\xff\xd8" + os.urandom(40_000), "image/jpeg")]
+    run(env, datetime(2026, 12, 7, 8, 0, tzinfo=TZ), FakeAI(doc=doc))
+    assert env["db"].execute("select status from inbox").fetchone()[0] == status
