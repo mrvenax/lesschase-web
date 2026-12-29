@@ -109,7 +109,7 @@ def env(tmp_path, monkeypatch):
     db = psycopg.connect(url, autocommit=True)
     for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql",
               "supabase/migrations/20261229000000_urgencie.sql", "supabase/migrations/20261229120000_neurgovat_pred.sql",
-              "supabase/migrations/20261229220000_platby.sql"):
+              "supabase/migrations/20261229210000_prinos.sql", "supabase/migrations/20261229230000_platby.sql"):
         db.execute(open(os.path.join(ROOT, f), encoding="utf-8").read())
     db.execute("grant select, insert, update, delete on all tables in schema public to service_role")
     uid = "00000000-0000-0000-0000-00000000000a"
@@ -697,3 +697,23 @@ def test_demo_payments(env):
     assert db.execute("select seed_demo_payments(%s)", (env["office"],)).fetchone()[0] == 0
     db.execute("reset role")
     assert dict(db.execute("select status, count(*) from bank_payments group by 1").fetchall()) == {"sparovane": 4, "netreba": 2, "chyba": 2, "na_kontrolu": 1}
+
+
+def test_work_report_counts_real_records(env):
+    """Výsledky: zaradené doklady sa počítajú z toho, čo robot naozaj urobil, oprava kancelárie sa neráta ako úspora."""
+    db, office = env["db"], env["office"]
+    vypis = pdf_bytes(["Vypis z uctu", "Obdobie 1.11.2026 - 30.11.2026", "Konecny zostatok 18 402,16"])
+    FakeIMAP.messages = [mail("uctovnictvo@novakstavby.sk", "Výpis november", "vypis_2026_11.pdf", vypis),
+                         mail("uctovnictvo@novakstavby.sk", "Bankový výpis november", "vypis_2026_11_b.pdf", vypis)]
+    run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ))
+    rows = db.execute("select id, status, robot_status, robot_period from inbox order by subject").fetchall()
+    assert [r[1:] for r in rows] == [("priradene", "priradene", "2026-11")] * 2
+
+    def report():
+        r = db.execute("select docs_auto, docs_confirmed, docs_fixed from work_report(%s) where period='2026-11'", (office,)).fetchone()
+        return tuple(r)
+    assert report() == (2, 0, 0)
+    db.execute("select public.confirm_inbox(%s,%s,%s,'2026-11')", (rows[0][0], env["novak"], env["types"]["bv"]))
+    assert report() == (1, 1, 0)
+    db.execute("select public.confirm_inbox(%s,%s,%s,'2026-11')", (rows[1][0], env["kvety"], env["types"]["bv"]))
+    assert report() == (0, 1, 1)
