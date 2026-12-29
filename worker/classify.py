@@ -103,20 +103,28 @@ class Result:
 def match_client(from_email: str, text: str, clients: list[Client], own_ico: str = "") -> tuple[Client | None, int, str]:
     fe = (from_email or "").lower().strip()
     dom = fe.split("@")[-1] if "@" in fe else ""
-    for c in clients:
-        addrs = [c.email.lower()] + split_emails(c.sender_emails)
-        if fe and fe in addrs:
-            return c, 60, f"Odosielateľ {fe} je uložený pri klientovi {c.name}."
+    icos = [i for i in find_icos(text) if i != own_ico]
+    by_ico = [c for i in icos for c in clients if c.ico and re.sub(r"\s", "", c.ico) == i]
+    known = [c for c in clients if fe and fe in [c.email.lower()] + split_emails(c.sender_emails)]
+    if len(known) > 1:  # jedna adresa pre viac firiem: rozhodne IČO na doklade, inak kancelária
+        hit = list(dict.fromkeys(c.id for c in by_ico if c in known))
+        if len(hit) == 1:
+            c = next(c for c in known if c.id == hit[0])
+            return c, 60, f"Odosielateľ {fe} posiela za viac klientov, IČO na doklade patrí klientovi {c.name}."
+        return None, 0, f"Adresa {fe} je uložená pri viacerých klientoch ({', '.join(c.name for c in known)}) a IČO na doklade medzi nimi nerozhodlo."
+    if known:
+        c = known[0]
+        if by_ico and c.ico and c not in by_ico:
+            return c, 40, f"Odosielateľ {fe} je uložený pri klientovi {c.name}, ale IČO na doklade patrí klientovi {by_ico[0].name}."
+        return c, 60, f"Odosielateľ {fe} je uložený pri klientovi {c.name}."
     if dom and dom not in FREE_DOMAINS:
         for c in clients:
             doms = {a.split("@")[-1] for a in [c.email.lower()] + split_emails(c.sender_emails) if "@" in a}
             if dom in doms:
                 return c, 45, f"Doména @{dom} patrí klientovi {c.name}."
-    icos = [i for i in find_icos(text) if i != own_ico]
-    for i in icos:
-        for c in clients:
-            if c.ico and re.sub(r"\s", "", c.ico) == i:
-                return c, 50, f"Na doklade je IČO {i}, ktoré patrí klientovi {c.name}."
+    if by_ico:
+        c = by_ico[0]
+        return c, 50, f"Na doklade je IČO {c.ico}, ktoré patrí klientovi {c.name}."
     return None, 0, ""
 
 

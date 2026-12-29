@@ -3,8 +3,9 @@
 1. Stiahne nové e-maily s prílohami zo schránky kancelárie (IMAP, len číta, nič nemaže ani neoznačí).
 2. Rozpozná doklad: klient, typ podkladu, obdobie. Istý doklad odškrtne sám, ostatné dá na potvrdenie.
 3. Prečíta odpovede klientov bez dokladu (sľub, otázka, „tento mesiac netreba“) a podľa nich koná.
-4. Raz denne pripraví urgencie, schválené urgencie odošle zo schránky kancelárie (SMTP).
-5. Keď si nie je istý, položí otázku správcovi a pošle mu upozornenie e-mailom.
+4. Prečíta platby z bankového výpisu a porovná ich s doručenými faktúrami (parovanie.py).
+5. Raz denne pripraví urgencie, schválené urgencie odošle zo schránky kancelárie (SMTP).
+6. Keď si nie je istý, položí otázku správcovi a pošle mu upozornenie e-mailom.
 
 Premenné prostredia:
   LESSCHASE_DB_URL         pripojenie k databáze (Supabase, session pooler)
@@ -44,6 +45,7 @@ from psycopg.rows import dict_row
 sys.path.insert(0, os.path.dirname(__file__))
 from classify import Client, DocType, classify, default_period, find_icos, months_between, norm, open_periods  # noqa: E402
 import ai as ailib  # noqa: E402
+import parovanie as P  # noqa: E402
 
 TZ = ZoneInfo("Europe/Bratislava")
 DOC_EXT = {".pdf", ".jpg", ".jpeg", ".png", ".heic", ".webp", ".tif", ".tiff", ".xlsx", ".xls", ".csv", ".xml",
@@ -96,17 +98,17 @@ class LocalStorage:
 
 
 # ---------- text z dokladu ----------
-def extract_text(data: bytes, filename: str) -> str:
+def extract_text(data: bytes, filename: str, pages: int = 4, limit: int = 12000) -> str:
     ext = os.path.splitext(filename.lower())[1]
     try:
         if ext == ".pdf":
             from pypdf import PdfReader
             rd = PdfReader(io.BytesIO(data))
-            return "\n".join((p.extract_text() or "") for p in rd.pages[:4])[:12000]
+            return "\n".join((p.extract_text() or "") for p in rd.pages[:pages])[:limit]
         if ext in (".xml", ".isdoc", ".csv", ".txt"):
             for enc in ("utf-8", "cp1250", "latin-1"):
                 try:
-                    return data.decode(enc)[:12000]
+                    return data.decode(enc)[:limit]
                 except UnicodeDecodeError:
                     continue
     except Exception as e:  # poškodený súbor nemá zastaviť spracovanie
@@ -167,6 +169,14 @@ def body_excerpt(msg) -> str:
 MON = ["január", "február", "marec", "apríl", "máj", "jún", "júl", "august", "september", "október", "november", "december"]
 
 
+def period_label(p: str) -> str:
+    return f"{MON[int(p[5:]) - 1]} {p[:4]}"
+
+
+def platieb(n: int, gen: bool = False) -> str:
+    return f"{n} platieb" if gen else f"{n} {'platba' if n == 1 else 'platby' if 2 <= n <= 4 else 'platieb'}"
+
+
 def message_text(msg) -> str:
     """Text správy bez citovanej pôvodnej správy."""
     try:
@@ -201,6 +211,7 @@ class Worker:
         self.now = now or datetime.now(TZ)
         self.today = today or self.now.date()
         self.ai_down = False
+        self.new_statements = []
 
     def use_ai(self, o) -> bool:
         return bool(self.ai) and bool(o["ai_enabled"]) and not self.ai_down
@@ -242,7 +253,7 @@ class Worker:
     def run(self):
         self.q("update public.offices set ai_available = %s where ai_available is distinct from %s", (bool(self.ai), bool(self.ai)))
         for o in self.q("select * from public.offices order by created_at"):
-            for step in (self.fetch_mail, self.classify_pending, self.handle_messages, self.apply_rules, self.reminders, self.send_approved, self.notify):
+            for step in (self.fetch_mail, self.classify_pending, self.read_data, self.pair_payments, self.handle_messages, self.apply_rules, self.reminders, self.send_approved, self.notify):
                 try:
                     step(o)
                 except Exception as e:
@@ -370,13 +381,19 @@ class Worker:
         for m in rows:
             # po 20. dni sa odpoveď týka ešte minulého mesiaca, kým v ňom klientovi niečo chýba
             period = next((p for p in open_periods(self.today) if self.q(
-                "select 1 from public.requirements where client_id=%s and period=%s and status in ('chyba','vratene') limit 1",
+                "select 1 from public.requirements where client_id=%s and period=%s and status in ('chyba','ciastocne','vratene') limit 1",
                 (m["client_id"], p))), current)
             missing = [r["label"] for r in self.q(
                 "select d.label from public.requirements r join public.doc_types d on d.id=r.doc_type_id "
                 "where r.client_id=%s and r.period=%s and r.status in ('chyba','vratene') order by d.position", (m["client_id"], period))]
+            missing += [f"faktúra k platbe {r['t']}" for r in self.q(
+                "select public.app_payment_text(b) as t from public.bank_payments b where client_id=%s and period=%s and status='chyba' order by day limit 20",
+                (m["client_id"], period))]
             res = None
-            if self.use_ai(o):
+            # adresa patrí viacerým klientom: nevieme, za ktorého píše, rozhodne kancelária
+            shared = len(self.q("select 1 from public.clients where office_id=%s and active and (lower(email)=%s or position(%s in lower(sender_emails)) > 0) limit 2",
+                                (o["id"], m["from_email"], m["from_email"]))) > 1
+            if self.use_ai(o) and not shared:
                 res = self.ai_call(self.ai.read_message, m["excerpt"], m["subject"], m["client_name"], missing, types, self.today, hb)
                 if res is None and self.ai_down:
                     break  # skúsi sa pri ďalšom behu
@@ -449,7 +466,7 @@ class Worker:
             res = classify(from_email=row["from_email"], subject=row["subject"], filename=" ".join(names), text=text,
                            clients=clients, types=types, today=self.today, own_ico=own_ico, shared_subject=" #" in row["message_id"],
                            known_client_id=str(row["client_id"]) if row["client_id"] else None)
-            fields = []
+            fields, ai = [], None
             if self.use_ai(o) and first is not None and self.ai_may_read(o, row) and first["size"] <= 15 * 1024 * 1024:
                 try:
                     blob = self.storage.get(first["storage_path"])
@@ -465,20 +482,21 @@ class Worker:
                     fields.append({"label": "IČO na doklade", "value": ", ".join(icos[:3])})
             tname = next((t.label for t in types if t.id == res.doc_type_id), "")
             cname = next((c.name for c in clients if c.id == res.client_id), "")
+            data = None
+            if next((t.key for t in types if t.id == res.doc_type_id), "") in ("pf", "vf", "pk"):
+                data = P.invoice_data(text, ai)
+                if data["suma"] is None and not ai:
+                    data = None  # skúsi to ešte read_data
             auto = res.client_id and res.doc_type_id and res.confidence >= int(o["auto_threshold"])
             status = "priradene" if auto else ("na_potvrdenie" if res.client_id else "neznamy")
             if not res.client_id:
                 res.reasons.append("Odosielateľa ani IČO nepoznám. Priraďte klienta, nabudúce to LessChase urobí sám.")
             self.q("""update public.inbox set client_id=%s, doc_type_id=%s, period=%s, confidence=%s, reason=%s, fields=%s::jsonb,
-                      status=%s, processed=true where id=%s""",
+                      status=%s, data=%s::jsonb, processed=true where id=%s""",
                    (res.client_id, res.doc_type_id, res.period, res.confidence, " ".join(res.reasons), json.dumps(fields, ensure_ascii=False),
-                    status, row["id"]))
+                    status, json.dumps(data, ensure_ascii=False) if data else None, row["id"]))
             if auto:
-                self.q("""insert into public.requirements(office_id, client_id, doc_type_id, period, status, received_at)
-                          values (%s,%s,%s,%s,'prijate',now())
-                          on conflict (client_id, period, doc_type_id) do update set status='prijate',
-                            received_at=coalesce(public.requirements.received_at, now()), return_reason=''""",
-                       (o["id"], res.client_id, res.doc_type_id, res.period))
+                self.q("select public.accept_doc(%s,%s,%s)", (res.client_id, res.doc_type_id, res.period))
                 self.q("insert into public.events(office_id, client_id, period, kind, text, actor) values (%s,%s,%s,'doklad',%s,null)",
                        (o["id"], res.client_id, res.period, f"{tname} prijaté automaticky: {row['subject'] or 'doklad'}" +
                         (f" ({row['from_email']})" if row["from_email"] else "")))
@@ -569,6 +587,146 @@ class Worker:
             return False  # doklad patrí inému klientovi
         key = next((t.key for t in types if t.id == res.doc_type_id), "")
         return not (key in ("pf", "vf") and len(seen) == 2)  # faktúra medzi dvoma cudzími firmami
+
+    # 2a) údaje z prijatých dokladov: suma a symbol z faktúry, pohyby z výpisu
+    MAX_TRIES = 36  # výpadok AI sa skúša asi 6 hodín, nečitateľný doklad trikrát
+
+    def read_data(self, o):
+        rows = self.q("""select i.*, d.key as type_key, c.name as client_name from public.inbox i join public.doc_types d on d.id=i.doc_type_id
+                         join public.clients c on c.id=i.client_id where i.office_id=%s and i.kind='doklad' and i.processed and i.data is null
+                         and i.status in ('priradene','potvrdene') and d.key in ('pf','vf','pk','bv') and i.received_at > %s
+                         order by i.data_tries, i.received_at limit 20""", (o["id"], self.now - timedelta(days=120)))
+        for row in rows:
+            try:
+                data, final = self.read_statement(o, row) if row["type_key"] == "bv" else self.read_invoice(o, row)
+            except Exception as e:
+                log("čítanie dokladu:", repr(e))
+                data, final = None, False
+            if data is None:
+                tries = row["data_tries"] + (1 if self.ai_down else self.MAX_TRIES if final else self.MAX_TRIES // 3)
+                self.q("update public.inbox set data_tries=%s where id=%s", (tries, row["id"]))
+                if tries < self.MAX_TRIES:
+                    continue
+                data = {"vypis": {"precitany": False}} if row["type_key"] == "bv" else P.invoice_data("", None)
+            self.q("update public.inbox set data=%s::jsonb where id=%s", (json.dumps(data, ensure_ascii=False), row["id"]))
+            if row["type_key"] == "bv":
+                self.q("select public.refresh_completeness(%s,%s)", (row["client_id"], row["period"]))
+                if not data["vypis"]["precitany"]:
+                    self.ask(o, f"Výpis klienta {row['client_name']} za {period_label(row['period'])} som nevedel prečítať, faktúry k platbám preto neviem skontrolovať. "
+                                "Pomôže výpis v PDF z internetbankingu alebo export XML či CSV.",
+                             [{"label": "Pozriem sa sám", "action": "open"}, {"label": "Beriem na vedomie", "action": "none"}],
+                             inbox_id=row["id"], client_id=row["client_id"], kind="ine")
+
+    def doc_file(self, row):
+        a = self.q("select * from public.attachments where inbox_id=%s order by created_at limit 1", (row["id"],))
+        return (a[0], self.storage.get(a[0]["storage_path"])) if a else (None, None)
+
+    def may_ai(self, o, row, att) -> bool:
+        return self.use_ai(o) and self.ai_may_read(o, row) and att["size"] <= 15 * 1024 * 1024
+
+    def read_invoice(self, o, row):
+        """Vráti (údaje, je_to_konečné)."""
+        att, blob = self.doc_file(row)
+        if not att:
+            return None, True
+        data = P.invoice_data(extract_text(blob, att["filename"]), None)
+        if data["suma"] is not None:
+            return data, True
+        if not self.may_ai(o, row, att):
+            return None, not self.ai_down
+        types = [DocType(str(t["id"]), t["key"], t["label"], t["keywords"])
+                 for t in self.q("select * from public.doc_types where office_id=%s order by position", (o["id"],))]
+        ai = self.ai_call(self.ai.read_document, blob, att["mime"], att["filename"], types, self.handbook(o))
+        return (P.invoice_data(extract_text(blob, att["filename"]), ai), True) if ai else (None, False)
+
+    def read_statement(self, o, row):
+        att, blob = self.doc_file(row)
+        if not att:
+            return None, True
+        st = P.statement_from_file(blob, att["filename"], extract_text(blob, att["filename"], 60, 400_000))
+        if (st is None or not st.verified) and self.may_ai(o, row, att):
+            ai = self.ai_call(self.ai.read_statement, blob, att["mime"], att["filename"])
+            got = P.statement_from_ai(ai) if ai else None
+            st = got if got and (got.verified or st is None) else st
+            if st is None:
+                return None, False
+        if st is None:
+            return None, not self.ai_down
+        with self.db.transaction():
+            # platby, ktoré už poznáme z iného výpisu toho istého účtu (alebo z predošlého čítania), sa nezdvoja
+            known = self.q("""select b.day, b.amount, b.vs from public.bank_payments b join public.inbox i on i.id=b.inbox_id where b.client_id=%s
+                              and (%s = '' or coalesce(i.data->'vypis'->>'iban','') in ('', %s))""", (row["client_id"], st.iban, st.iban))
+            new = P.subtract_known(st.payments, [(k["day"], k["amount"], k["vs"]) for k in known])
+            for p in new:
+                self.q("""insert into public.bank_payments(office_id, client_id, period, inbox_id, day, amount, currency, party, iban, vs, note, reason)
+                          values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'')""",
+                       (o["id"], row["client_id"], row["period"], row["id"], p.day, p.amount, p.currency, p.party, p.iban, p.vs, p.note))
+        self.new_statements.append(row)
+        log(f"[{o['name']}] výpis {row['client_name']}: {len(st.payments)} pohybov, {'overený' if st.verified else 'neoverený'}")
+        return {"vypis": {"precitany": True, "overeny": st.verified, "od": st.start.isoformat() if st.start else None,
+                          "do": st.end.isoformat() if st.end else None, "iban": st.iban, "pohyby": len(st.payments)}}, True
+
+    # 2b) platby z výpisu a faktúry k nim
+    def pair_payments(self, o):
+        since = self.today - timedelta(days=200)
+        for c in self.q("""select distinct c.id, c.name from public.clients c join public.bank_payments b on b.client_id=c.id
+                           where c.office_id=%s and b.day > %s""", (o["id"], since)):
+            self.pair_client(o, c, since)
+        new, self.new_statements = self.new_statements, []
+        for row in new:
+            self.report_statement(o, row)
+        n = self.q("select public.refresh_drafts(%s) as n", (o["id"],))[0]["n"]
+        if n:
+            log(f"[{o['name']}] neodoslané urgencie zosúladené so stavom: {n}")
+
+    def pair_client(self, o, c, since):
+        rows = self.q("""select b.*, coalesce((i.data->'vypis'->>'overeny')::boolean, false) as verified from public.bank_payments b
+                         join public.inbox i on i.id=b.inbox_id where b.client_id=%s and b.day > %s order by b.day, b.created_at, b.id""", (c["id"], since))
+        taken = {r["doc_id"] for r in rows if r["decided_by"] == "clovek" and r["doc_id"]}
+        docs = []
+        for d in self.q("""select i.id, i.data, i.status, i.subject, t.key, (select filename from public.attachments a where a.inbox_id=i.id order by created_at limit 1) as filename
+                           from public.inbox i join public.doc_types t on t.id=i.doc_type_id where i.client_id=%s and i.kind='doklad' and i.processed
+                           and t.key in ('pf','vf','pk') and i.status in ('priradene','potvrdene','na_potvrdenie') and i.received_at > %s order by i.received_at""",
+                        (c["id"], self.now - timedelta(days=400))):
+            if d["id"] in taken:
+                continue
+            x = d["data"] or {}
+            docs.append(P.Doc(str(d["id"]), d["key"], P.parse_amount(x.get("suma")), P.parse_day(x.get("datum")), x.get("cislo") or "", x.get("vs") or "",
+                              x.get("dodavatel") or "", x.get("odberatel") or "", x.get("iban") or "", d["status"] != "na_potvrdenie", d["filename"] or d["subject"]))
+        never = [r for r in rows if r["remember"] and r["status"] == "netreba"]
+        # „faktúra chýba“ od kancelárie platí, kým faktúra naozaj nepríde
+        open_ = [r for r in rows if r["decided_by"] == "robot" or r["status"] == "chyba"]
+        res = P.match([P.Payment(r["amount"], r["day"], r["party"], r["iban"], r["vs"], r["note"], r["currency"]) for r in open_], docs, c["name"])
+        touched = set()
+        for r, m in zip(open_, res):
+            if r["decided_by"] == "clovek" and m.status != "sparovane":
+                continue
+            if m.status in ("chyba", "na_kontrolu") and any((n["amount"] < 0) == (r["amount"] < 0) and (
+                    (n["iban"] and n["iban"] == r["iban"]) or (n["party"] and norm(n["party"]) == norm(r["party"]))) for n in never):
+                m = P.Match("netreba", None, "Podľa vášho rozhodnutia pri tomto príjemcovi.")
+            if m.status == "chyba" and not r["verified"]:
+                m = P.Match("na_kontrolu", None, "Vo výpise nesedia zostatky, overte si túto platbu.")
+            if (r["status"], str(r["doc_id"]) if r["doc_id"] else None, r["reason"], r["decided_by"]) == (m.status, m.doc_id, m.reason, "robot"):
+                continue
+            self.q("update public.bank_payments set status=%s, doc_id=%s, reason=%s, decided_by='robot' where id=%s", (m.status, m.doc_id, m.reason, r["id"]))
+            touched.add(r["period"])
+        for p in touched:
+            self.q("select public.refresh_completeness(%s,%s)", (c["id"], p))
+
+    def report_statement(self, o, row):
+        """Čo vyšlo z nového výpisu: do rozhovoru, a keď treba rozhodnutie, aj ako otázka."""
+        n = {r["status"]: r["n"] for r in self.q("select status, count(*) as n from public.bank_payments where inbox_id=%s group by 1", (row["id"],))}
+        if not n:
+            return
+        miss = [r["t"] for r in self.q("select public.app_payment_text(b) as t from public.bank_payments b where inbox_id=%s and status='chyba' order by day, id limit 6", (row["id"],))]
+        head = f"{row['client_name']}, výpis za {period_label(row['period'])}: {platieb(sum(n.values()))}. " \
+               f"Faktúru má {n.get('sparovane', 0)}, nepotrebuje ju {n.get('netreba', 0)}, chýba pri {n.get('chyba', 0)}, na vašu kontrolu {n.get('na_kontrolu', 0)}."
+        more = n.get("chyba", 0) - len(miss)
+        self.report(o, head + ("\nChýba faktúra k platbám:\n" + "\n".join("– " + t for t in miss) + (f"\n– a ďalšie ({more})" if more > 0 else "") if miss else ""))
+        if n.get("na_kontrolu"):
+            self.ask(o, f"{row['client_name']}: pri {n['na_kontrolu']} z {platieb(sum(n.values()), True)} na výpise za {period_label(row['period'])} si nie som istý, či k nim máme faktúru. Pozriete sa na ne?",
+                     [{"label": "Otvoriť platby", "action": "payments", "client_id": str(row["client_id"]), "period": row["period"]},
+                      {"label": "Beriem na vedomie", "action": "none"}], inbox_id=row["id"], client_id=row["client_id"], kind="ine")
 
     # 2c) pravidlá z príručky, ktoré posúvajú termín urgencie
     def apply_rules(self, o):
