@@ -395,7 +395,7 @@ async function clientDrawer(id) {
  <p style="color:var(--mut);margin:6px 0 18px">${esc([c.contact_name, c.email, c.phone].filter(Boolean).join(' · ') || 'Bez kontaktu')}<br>${esc([c.ico && 'IČO ' + c.ico, c.dic && 'DIČ ' + c.dic, c.ic_dph && 'IČ DPH ' + c.ic_dph].filter(Boolean).join(' · '))}${c.vat_mode !== 'nie' ? ` · platiteľ DPH ${c.vat_mode === 'mesacne' ? 'mesačne' : 'štvrťročne'}` : ''}</p>
  ${rs.length ? `<div class="panel pad" style="margin-bottom:16px"><div class="flt" style="justify-content:space-between"><h3>Hotovo ${pct(c)} %</h3>${tag(CS[cStat(c)])}</div><div class="bar" style="margin-top:12px"><i data-w="${pct(c)}"></i></div></div>` : ''}
  <h3>Podklady za ${esc(pLabel(S.period))}</h3>
- ${rs.length ? rs.slice().sort((a, b) => (dtById(a.doc_type_id) || {}).position - (dtById(b.doc_type_id) || {}).position).map(r => `<div class="ck"><span class="dt ${RS[r.status][1]}">${r.status === 'prijate' ? ic('check', 14) : r.status === 'vratene' ? ic('x', 14) : esc((dtById(r.doc_type_id) || {}).short)}</span><div><b>${esc(docName(r))}</b><div class="m">${r.status === 'vratene' ? 'Vrátené: ' + esc(r.return_reason) : r.status === 'prijate' ? 'Prijaté ' + fDT(r.received_at) : r.status === 'netreba' ? 'Tento mesiac netreba' : 'Zatiaľ neprišlo'}</div></div>
+ ${rs.length ? rs.slice().sort((a, b) => (dtById(a.doc_type_id) || {}).position - (dtById(b.doc_type_id) || {}).position).map(r => `<div class="ck"><span class="dt ${RS[r.status][1]}">${r.status === 'prijate' ? ic('check', 14) : r.status === 'vratene' ? ic('x', 14) : esc((dtById(r.doc_type_id) || {}).short)}</span><div><b>${esc(docName(r))}</b><div class="m">${r.status === 'vratene' ? 'Vrátené: ' + esc(r.return_reason) : r.status === 'prijate' ? 'Prijaté ' + fDT(r.received_at) : r.status === 'netreba' ? 'Tento mesiac netreba' : 'Zatiaľ neprišlo' + (remindDay(c.id, r.doc_type_id) ? ` · neurgovať pred ${remindDay(c.id, r.doc_type_id)}. dňom` : '')}</div></div>
   <div class="seg" role="radiogroup" aria-label="Stav: ${esc(docName(r))}">${['prijate', 'chyba', 'netreba', 'vratene'].map(s => `<button class="${r.status === s ? 'on' : ''}" role="radio" aria-checked="${r.status === s}" data-a="req" data-id="${r.id}" data-s="${s}">${RS[s][0]}</button>`).join('')}</div></div>`).join('')
   : `<p style="color:var(--mut)">${c.active ? (c.frequency === 'stvrtrocne' && !/-(03|06|09|12)$/.test(S.period) ? 'Klient odovzdáva podklady štvrťročne, za tento mesiac nič.' : 'Klient nemá nastavené žiadne podklady. Doplňte ich cez Upraviť.') : 'Klient je neaktívny.'}</p>`}
  <div class="acts">${missingOf(c).length && c.email ? `<button class="btn pri" data-a="remind-now" data-id="${c.id}">${ic('send')}Pripraviť urgenciu</button>` : ''}<button class="btn" data-a="client-edit" data-id="${c.id}">${ic('edit')}Upraviť</button></div>
@@ -411,6 +411,7 @@ async function clientDrawer(id) {
   const h = $('#hist'); if (h) h.innerHTML = ev.map(e => `<div class="te">${esc(e.text)}<small>${fDT(e.created_at)}${e.period ? ' · ' + pLabel(e.period) : ''}</small></div>`).join('') || '<p style="color:var(--mut)">Zatiaľ bez záznamov.</p>';
  } catch (e) { const h = $('#hist'); if (h) h.textContent = e.message; }
 }
+const remindDay = (cid, tid) => (S.cdt.find(x => x.client_id === cid && x.doc_type_id === tid) || {}).remind_from_day || null;
 function clientForm(c) {
  const n = !c; c = c || { name: '', ico: '', dic: '', ic_dph: '', vat_mode: 'nie', frequency: 'mesacne', contact_name: '', email: '', sender_emails: '', phone: '', note: '', active: true };
  const mine = n ? S.dt.filter(t => t.default_required).map(t => t.id) : S.cdt.filter(x => x.client_id === c.id).map(x => x.doc_type_id);
@@ -429,6 +430,7 @@ function clientForm(c) {
   <label class="f">Telefón<input class="in" type="tel" name="phone" value="${esc(c.phone)}"></label>
   <label class="f full">Ďalšie adresy, z ktorých klient posiela doklady<input class="in" name="sender_emails" value="${esc(c.sender_emails)}" placeholder="napr. faktury@firma.sk, uctaren@firma.sk"><small>Podľa nich LessChase spozná klienta. Po potvrdení dokladu sa odosielateľ doplní sám.</small></label>
   <div class="f full">Podklady, ktoré odovzdáva<div class="checks">${S.dt.map(t => `<label><input type="checkbox" name="dt" value="${t.id}" ${mine.includes(t.id) ? 'checked' : ''}>${esc(t.label)}</label>`).join('')}</div></div>
+  <div class="f full">Neurgovať pred dňom v mesiaci<div class="rdays">${S.dt.map(t => `<label>${esc(t.label)}<input class="in" type="number" min="1" max="31" step="1" name="rd_${t.id}" value="${remindDay(c.id, t.id) || ''}" placeholder="–"></label>`).join('')}</div><small>Príklad: výpis s dňom 10 sa začne urgovať najskôr 10. deň nasledujúceho mesiaca. Prázdne znamená bežný termín kancelárie.</small></div>
   <label class="f full">Poznámka<textarea class="in" name="note" style="min-height:70px">${esc(c.note)}</textarea></label>
   <div class="checks full"><label><input type="checkbox" name="active" ${c.active ? 'checked' : ''}>Aktívny klient</label></div>
  </div>
@@ -448,6 +450,7 @@ async function saveClient(form) {
  const rem = have.filter(x => !want.includes(x)), add = want.filter(x => !have.includes(x));
  if (rem.length) { await DB.del('client_doc_types', { client_id: c.id, doc_type_id: rem }); await DB.del('requirements', { client_id: c.id, period: S.period, doc_type_id: rem, status: 'chyba' }); }
  if (add.length) await DB.ins('client_doc_types', add.map(d => ({ client_id: c.id, doc_type_id: d, office_id: S.oid })));
+ for (const d of want) { const v = +fd.get('rd_' + d) || null; if (v !== remindDay(c.id, d)) await DB.upd('client_doc_types', { client_id: c.id, doc_type_id: d }, { remind_from_day: v, remind_rule_id: null }); }
  if (!id) await DB.ins('events', [{ office_id: S.oid, client_id: c.id, kind: 'klient', text: 'Klient pridaný' }]);
  return c;
 }
@@ -539,7 +542,7 @@ function vNastavenia() {
   <div class="full"><button class="btn pri" type="submit">Uložiť</button></div></div></form>
 
  <section class="panel sec" id="s-prirucka"><div class="ph"><h2>Pracovná príručka</h2><span>čo sa LessChase o vašej kancelárii naučil</span></div>
-  <p style="margin:0;padding:0 20px 8px;color:var(--mut);font-size:14px">LessChase sa podľa týchto pravidiel riadi pri každom doklade, odpovedi klienta aj v rozhovore. Pravidlá pribúdajú z rozhovoru a z vašich odpovedí na jeho otázky.</p>
+  <p style="margin:0;padding:0 20px 8px;color:var(--mut);font-size:14px">LessChase sa podľa týchto pravidiel riadi pri každom doklade, odpovedi klienta aj v rozhovore. Pravidlá pribúdajú z rozhovoru a z vašich odpovedí na jeho otázky. Ak pravidlo posúva urgencie, LessChase do niekoľkých minút nastaví deň pri klientovi. Keď pravidlo odstránite, zruší sa aj toto nastavenie.</p>
   <div class="hbe">${S.hb.map(h => `<div class="row"><span class="src">${ic(h.source === 'rucne' ? 'edit' : h.source === 'odpoved' ? 'check' : 'chat')}</span><div style="flex:1"><div class="t1" style="white-space:normal">${esc(h.text)}</div><div class="m1">${{ rucne: 'pridané ručne', rozhovor: 'z rozhovoru', odpoved: 'z vašej odpovede', nasadenie: 'pri nasadení' }[h.source] || ''} · ${fDT(h.created_at)}</div></div><button class="btn sm bad" data-a="hb-del" data-id="${h.id}" aria-label="Odstrániť pravidlo">${ic('trash')}</button></div>`).join('') || '<div class="empty"><p>Zatiaľ žiadne pravidlá.</p></div>'}</div>
   <form class="form" data-form="hb"><label class="f full">Nové pravidlo<textarea class="in" name="text" style="min-height:70px" placeholder="Napr. Pekáreň Lipa posiela výpisy vždy až 10. deň, neurguj ich skôr." required></textarea></label><div class="full"><button class="btn pri" type="submit">${ic('plus')}Pridať pravidlo</button></div></form></section>
 

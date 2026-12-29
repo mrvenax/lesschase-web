@@ -242,7 +242,7 @@ class Worker:
     def run(self):
         self.q("update public.offices set ai_available = %s where ai_available is distinct from %s", (bool(self.ai), bool(self.ai)))
         for o in self.q("select * from public.offices order by created_at"):
-            for step in (self.fetch_mail, self.classify_pending, self.handle_messages, self.reminders, self.send_approved, self.notify):
+            for step in (self.fetch_mail, self.classify_pending, self.handle_messages, self.apply_rules, self.reminders, self.send_approved, self.notify):
                 try:
                     step(o)
                 except Exception as e:
@@ -569,6 +569,45 @@ class Worker:
             return False  # doklad patrí inému klientovi
         key = next((t.key for t in types if t.id == res.doc_type_id), "")
         return not (key in ("pf", "vf") and len(seen) == 2)  # faktúra medzi dvoma cudzími firmami
+
+    # 2c) pravidlá z príručky, ktoré posúvajú termín urgencie
+    def apply_rules(self, o):
+        if not self.use_ai(o):
+            return
+        rules = self.q("select * from public.handbook where office_id=%s and active and checked_at is null order by created_at limit 10", (o["id"],))
+        if not rules:
+            return
+        clients = self.q("select id, name from public.clients where office_id=%s and active order by name", (o["id"],))
+        types = [DocType(str(t["id"]), t["key"], t["label"], t["keywords"])
+                 for t in self.q("select * from public.doc_types where office_id=%s order by position", (o["id"],))]
+        for rule in rules:
+            res = self.ai_call(self.ai.read_rule, rule["text"], [c["name"] for c in clients], types)
+            if res is None and self.ai_down:
+                return  # skúsi sa pri ďalšom behu
+            self.q("update public.handbook set checked_at=now() where id=%s", (rule["id"],))
+            day = int((res or {}).get("from_day") or 0)
+            if not res or not res.get("timing") or not 1 <= day <= 31:
+                continue
+            wanted = {norm(n).strip() for n in res.get("clients") or []}
+            who = [c for c in clients if res.get("all_clients") or norm(c["name"]).strip() in wanted]
+            keys = set(res.get("doc_types") or [])
+            tids = [t.id for t in types if not keys or t.key in keys]
+            done = {}
+            for c in who:
+                rows = self.q("""update public.client_doc_types set remind_from_day=%s, remind_rule_id=%s
+                                 where client_id=%s and doc_type_id = any(%s::uuid[]) returning doc_type_id""", (day, rule["id"], c["id"], tids))
+                if rows:
+                    got = {str(r["doc_type_id"]) for r in rows}
+                    done[c["name"]] = ", ".join(t.label.lower() for t in types if t.id in got)
+                    self.q("insert into public.events(office_id, client_id, kind, text, actor) values (%s,%s,'urgencia',%s,null)",
+                           (o["id"], c["id"], f"Podľa príručky neurgovať pred {day}. dňom v mesiaci: {done[c['name']]}"))
+            if done:
+                self.report(o, f"Podľa pravidla „{rule['text']}“ som nastavil, že pred {day}. dňom v mesiaci neurgujem: "
+                               + "; ".join(f"{n} ({d})" for n, d in done.items()) + ". Zmeníte to v úprave klienta.")
+            else:
+                self.report(o, f"Pravidlo „{rule['text']}“ posúva urgencie, ale nenašiel som k nemu klienta s takým podkladom. "
+                               "Nastavte, prosím, „Neurgovať pred dňom“ v úprave klienta.")
+            log(f"[{o['name']}] pravidlo o urgenciách: deň {day}, klientov {len(done)}")
 
     # 3) urgencie
     def reminders(self, o):

@@ -108,7 +108,7 @@ def env(tmp_path, monkeypatch):
     url = PG.rsplit("/", 1)[0] + "/" + dbname
     db = psycopg.connect(url, autocommit=True)
     for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql",
-              "supabase/migrations/20261229000000_urgencie.sql"):
+              "supabase/migrations/20261229000000_urgencie.sql", "supabase/migrations/20261229120000_neurgovat_pred.sql"):
         db.execute(open(os.path.join(ROOT, f), encoding="utf-8").read())
     db.execute("grant select, insert, update, delete on all tables in schema public to service_role")
     uid = "00000000-0000-0000-0000-00000000000a"
@@ -245,6 +245,11 @@ class FakeAI:
         if self.down:
             raise W.ailib.AIUnavailable("429")
         return self.doc
+
+    def read_rule(self, rule, clients, types):
+        if self.down:
+            raise W.ailib.AIUnavailable("429")
+        return (getattr(self, "rules", None) or {}).get(rule) or {"timing": False, "from_day": 0, "all_clients": False, "clients": [], "doc_types": []}
 
     def read_message(self, text, subject, client_name, missing, types, today, handbook=()):
         self.calls.append(("msg", text, missing))
@@ -477,3 +482,38 @@ def test_clear_scan_from_known_sender_is_filed_alone(env, change, sender, status
     FakeIMAP.messages = [mail(sender, "", "IMG_1.jpg", b"\xff\xd8" + os.urandom(40_000), "image/jpeg")]
     run(env, datetime(2026, 12, 7, 8, 0, tzinfo=TZ), FakeAI(doc=doc))
     assert env["db"].execute("select status from inbox").fetchone()[0] == status
+
+
+def test_handbook_rule_moves_reminders(env):
+    db, day = env["db"], lambda: db.execute("select remind_from_day from client_doc_types where client_id=%s and doc_type_id=%s",
+                                            (env["novak"], env["types"]["bv"])).fetchone()[0]
+    text = "Novák Stavby posiela výpisy až 10. deň, neurguj ich skôr."
+    db.execute("insert into handbook(office_id,text) values (%s,%s), (%s,'Bločky sú prijaté faktúry.')", (env["office"], text, env["office"]))
+    ai = FakeAI()
+    ai.rules = {text: {"timing": True, "from_day": 10, "all_clients": False, "clients": ["Novák Stavby s.r.o."], "doc_types": ["bv"]}}
+    FakeIMAP.messages = []
+    ai.down = True
+    run(env, datetime(2026, 12, 7, 7, 0, tzinfo=TZ), ai)
+    assert day() is None  # pri výpadku AI sa pravidlo skúsi neskôr
+    ai.down = False
+    run(env, datetime(2026, 12, 7, 7, 10, tzinfo=TZ), ai)
+    assert day() == 10
+    assert db.execute("select count(*) from handbook where checked_at is null").fetchone()[0] == 0
+    assert db.execute("select count(*) from client_doc_types where remind_from_day is not null").fetchone()[0] == 1
+    db.execute("delete from handbook where text=%s", (text,))
+    assert day() is None
+
+
+def test_remind_from_day_in_reminders(env):
+    db = env["db"]
+    prev = "to_char(date_trunc('month', current_date) - interval '1 day','YYYY-MM')"
+    period, today = db.execute(f"select {prev}, extract(day from current_date)::int").fetchone()
+    db.execute("select ensure_period(%s,%s)", (env["office"], period))
+    db.execute("update offices set deadline_day=1 where id=%s", (env["office"],))
+    db.execute("update client_doc_types set remind_from_day=%s where client_id=%s and doc_type_id=%s", (today, env["novak"], env["types"]["pf"]))
+    if today < 31:
+        db.execute("update client_doc_types set remind_from_day=%s where client_id=%s and doc_type_id=%s", (today + 1, env["novak"], env["types"]["bv"]))
+    db.execute("select prepare_reminders(%s,%s,false)", (env["office"], period))
+    body = db.execute("select body from reminders where client_id=%s", (env["novak"],)).fetchone()[0]
+    assert "prijaté faktúry" in body
+    assert today == 31 or "bankový výpis" not in body

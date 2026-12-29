@@ -200,6 +200,7 @@ textarea.in{min-height:120px;resize:vertical;line-height:1.55}
 select.in option{color:#0d1b2e}
 .checks{display:flex;flex-wrap:wrap;gap:8px}
 .checks label{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--ln);background:var(--gl);font-size:14px;color:var(--ink);cursor:pointer}
+.rdays{display:flex;flex-wrap:wrap;gap:10px}.rdays label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--mut)}.rdays .in{width:130px}
 .checks input{width:18px;height:18px;accent-color:var(--tl)}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:14px;background:color-mix(in srgb,var(--bg) 85%,transparent);border:1px solid color-mix(in srgb,var(--tl) 45%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:var(--sh);animation:pop .35s cubic-bezier(.2,.7,.2,1);max-width:calc(100% - 32px)}
 .toast.err{border-color:color-mix(in srgb,var(--cor) 60%,transparent)}

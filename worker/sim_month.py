@@ -157,12 +157,14 @@ def run(tmp, aimodel):
             db.execute("insert into client_doc_types values (%s,%s,%s)", (ids[n], types[k], office))
     db.execute("update mailbox set enabled=true, email='kancelaria@test.sk', username='kancelaria@test.sk' where office_id=%s", (office,))
     db.execute("insert into mailbox_secret values (%s,'heslo')", (office,))
+    db.execute("insert into handbook(office_id,text) values (%s,'Autoservis Dub posiela výpisy vždy až 14. deň, neurguj ich skôr.'),"
+               "(%s,'Bločky z eKasy patria medzi pokladničné doklady.')", (office, office))
     W.imaplib.IMAP4_SSL, W.smtplib.SMTP_SSL = T.FakeIMAP, T.FakeSMTP
     W.log = lambda *a: print("     ·", *a)
     T.FakeIMAP.messages, T.FakeSMTP.sent = [], []
     storage = W.LocalStorage(tmp)
     seen_q = set()
-    sent_by_day = {}
+    sent_by_day, early = {}, []
     d = NOW.date()
     while d <= date(2027, 1, 29):
         ev = EVENTS.get(d)
@@ -180,6 +182,8 @@ def run(tmp, aimodel):
                 print(f"{d:%d.%m.} {hh}:10 MAIL → {m['To']}: {m['Subject']} | {what[:330]}")
                 if not str(m["Subject"]).startswith("LessChase:"):
                     sent_by_day.setdefault(m["To"], []).append(f"{d:%d.%m.}")
+                    if aimodel and "autoservis" in m["To"] and d < date(2027, 1, 14) and "bankový výpis" in body:
+                        early.append(f"{d:%d.%m.}")
         for q in db.execute("select id, text, options from questions order by created_at").fetchall():
             if q[0] in seen_q:  # účtovníčka odpovie na druhý deň
                 if q[2][0]["action"] == "confirm" and db.execute("select status from questions where id=%s", (q[0],)).fetchone()[0] == "otvorena":
@@ -214,6 +218,10 @@ def run(tmp, aimodel):
     s_rem = sent_by_day.get("info@stavbyjavor.test", [])
     if len(s_rem) != 4:
         bad.append(f"Stavby mali dostať 4 urgencie za december, dostali {len(s_rem)}")
+    if early:
+        bad.append(f"Autoservis bol urgovaný o výpis pred 14. dňom napriek pravidlu: {early}")
+    if aimodel and db.execute("select array_agg(remind_from_day) from client_doc_types where remind_from_day is not null").fetchone()[0] != [14]:
+        bad.append("Pravidlo z príručky sa nepremietlo presne do jedného nastavenia")
     if "uctaren@kvetylipa.test" in sent_by_day:
         bad.append("Kvety poslali všetko, a aj tak dostali urgenciu")
     print("\nVÝSLEDOK:", "všetko podľa očakávania" if not bad else f"{len(bad)} problémov")
