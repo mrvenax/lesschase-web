@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Kalkulačka ušetreného času pri zháňaní podkladov – LessChase</title>
-<meta name="description" content="Kalkulačka: zadajte počet klientov a čas na jedného klienta a pozrite si orientačný odhad, koľko času vám LessChase môže ušetriť.">
+<title>Koľko času vám zaberá zháňanie podkladov</title>
+<meta name="description" content="Orientačný výpočet času, ktorý účtovná kancelária strávi kontrolou podkladov a urgovaním klientov.">
 <link rel="canonical" href="https://lesschase.sk/vypocet-casu/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="sk_SK">
 <meta property="og:url" content="https://lesschase.sk/vypocet-casu/">
-<meta property="og:title" content="Kalkulačka ušetreného času pri zháňaní podkladov – LessChase">
-<meta property="og:description" content="Kalkulačka: zadajte počet klientov a čas na jedného klienta a pozrite si orientačný odhad, koľko času vám LessChase môže ušetriť.">
+<meta property="og:title" content="Koľko času vám zaberá zháňanie podkladov">
+<meta property="og:description" content="Orientačný výpočet času, ktorý účtovná kancelária strávi kontrolou podkladov a urgovaním klientov.">
 <meta property="og:site_name" content="LessChase">
-<meta property="og:image" content="https://lesschase.sk/media/lesschase-og.png">
+<meta property="og:image" content="https://lesschase.sk/media/lesschase-og-2.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="LessChase – Menej urgovania. Podklady pod kontrolou.">
+<meta property="og:image:alt" content="LessChase – AI zamestnanec pre vašu kanceláriu">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#112036">
 <link rel="icon" href="/ikona.png">
@@ -23,80 +23,59 @@
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=20261229">
 </head>
 <body class="no-js">
-<script>document.body.className=document.body.className.replace('no-js','');</script>
+<script>document.body.className='';</script>
+<a class="skip" href="#obsah">Preskočiť na obsah</a>
 <header id="top"><div class="nav">
   <a href="/" aria-label="LessChase – úvodná stránka"><img src="/logo-web.png" alt="LessChase" width="93" height="32"></a>
-  <div class="nav-right">
+  <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="site-nav"><span></span></button>
   <nav id="site-nav" aria-label="Hlavné menu">
     <a class="navlink" href="/ukazka/">Ukážka</a>
     <a class="navlink" href="/ako-to-funguje/">Ako to funguje</a>
     <a class="navlink" href="/pre-koho/">Pre koho</a>
-    <a class="navlink" href="/vypocet-casu/" aria-current="page">Výpočet času</a>
     <a class="navlink" href="/nasadenie/">Nasadenie</a>
     <a class="navlink" href="/udaje-a-bezpecnost/">Bezpečnosť</a>
     <a class="navlink" href="/otazky/">Otázky</a>
+    <a class="navlink login" href="/app/">Prihlásiť sa</a>
     <a class="btn" href="/kontakt/">Dohodnúť ukážku</a>
   </nav>
-  <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="site-nav"><span></span></button>
-  </div>
 </div></header>
 
-<main>
-<section class="band sec page-top" id="vypocet"><div class="in calc">
+<main id="obsah">
+<section class="band sec page-top"><div class="in calc">
   <div>
-    <span class="eyebrow rv">Výpočet času</span>
-    <h1 class="rv">Koľko času vám dnes zaberá zháňanie podkladov?</h1>
-    <p class="sub rv d1">Zadajte vlastné čísla a&nbsp;pozrite si orientačný odhad. Každé nasadenie LessChase nastavujeme s&nbsp;cieľom ušetriť 80&nbsp;% času, ktorý dnes trávite kontrolou podkladov a&nbsp;písaním pripomienok. Skutočný výsledok zmeriame spolu po prvom mesiaci používania.</p>
-    <span class="goal-tag rv d2">Cieľ nasadenia: 80&nbsp;% času</span>
+    <h1>Koľko času vám zaberá zháňanie podkladov?</h1>
+    <p class="sub">Zadajte vlastné čísla. Percento úspory je predpoklad, ktorý si môžete zmeniť. Naším cieľom pri nasadení je 80&nbsp;%.</p>
+    <p class="sub">Skutočnú úsporu zistíme až porovnaním vášho času pred nasadením a&nbsp;po prvom mesiaci.</p>
   </div>
-  <div class="calc-box rv d1">
-    <div class="range">
-      <label for="r1">Počet klientov alebo zákaziek mesačne <output id="o1" for="r1">40</output></label>
-      <input type="range" id="r1" min="5" max="200" step="5" value="40">
-    </div>
-    <div class="range">
-      <label for="r2">Minúty mesačne na jedného klienta (kontrola, písanie, telefonáty) <output id="o2" for="r2">15 min</output></label>
-      <input type="range" id="r2" min="5" max="60" step="5" value="15">
-    </div>
-    <div class="range">
-      <label for="r3">Predpokladaná úspora času <output id="o5" for="r3">80 %</output></label>
-      <input type="range" id="r3" min="20" max="90" step="5" value="80">
-    </div>
+  <div class="calc-box">
+    <div class="range"><label for="r1">Počet klientov <output id="o1" for="r1">40</output></label><input type="range" id="r1" min="5" max="200" step="5" value="40"></div>
+    <div class="range"><label for="r2">Minúty mesačne na jedného klienta (kontrola, písanie, telefonáty) <output id="o2" for="r2">15 min</output></label><input type="range" id="r2" min="5" max="60" step="5" value="15"></div>
+    <div class="range"><label for="r3">Predpokladaná úspora času <output id="o5" for="r3">80&nbsp;%</output></label><input type="range" id="r3" min="20" max="90" step="5" value="80"></div>
     <div class="res" aria-live="polite">
-      <div><b id="o3">10 h</b><span>mesačne dnes strávite zháňaním podkladov</span></div>
-      <div class="goal"><b id="o4">8 h</b><span id="o4t">odhad ušetreného času mesačne pri úspore 80&nbsp;%</span></div>
-      <div class="year"><b id="o6">96 h</b><span>odhad ušetreného času za rok</span></div>
+      <div><b id="o3">10 h</b><span>Mesačne dnes strávite podkladmi</span></div>
+      <div class="goal"><b id="o4">8 h</b><span>Odhad úspory za mesiac</span></div>
+      <div><b id="o6">96 h</b><span>Odhad úspory za rok</span></div>
     </div>
-    <div class="assume">
-      <b>Z&nbsp;čoho výpočet vychádza</b>
-      <ul>
-        <li>Dnešný čas = počet klientov × minúty na jedného klienta.</li>
-        <li>Úspora = dnešný čas × predpokladané percento. Rok = 12 mesiacov.</li>
-        <li>Ide o&nbsp;orientačný odhad, nie o&nbsp;garantovaný výsledok. Skutočná úspora závisí od toho, koľko klientov posiela podklady neskoro a&nbsp;ako rýchlo reagujú na pripomienky.</li>
-      </ul>
-    </div>
+    <div class="note"><b>Je to odhad, nie garancia</b>
+      <ul><li>Dnešný čas je počet klientov krát minúty na jedného klienta.</li><li>Úspora je dnešný čas krát zvolené percento. Rok počítame ako 12 mesiacov.</li><li>Výsledok závisí najmä od toho, ako klienti posielajú podklady a&nbsp;ako reagujú na urgencie.</li></ul></div>
   </div>
-  <div class="next"><a href="/pre-koho/"><span>Späť</span>← Pre koho</a><a href="/nasadenie/" style="text-align:right"><span>Ďalej</span>Nasadenie →</a></div>
 </div></section>
 
-<section class="band end" id="kontakt"><div class="in">
-  <div>
-    <h2 class="rv">Pozrite si LessChase na vlastné oči</h2>
-    <p class="rv d1">Napíšte nám alebo zavolajte, aké podklady zbierate a&nbsp;čo vás najviac zdržiava. Navrhneme termín 20-minútovej online ukážky, ktorý vám bude vyhovovať.</p>
-    <div class="links rv d2"><a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a><a href="tel:+421949145104">0949 145 104</a></div>
-  </div>
-  <a class="btn rv d2" href="mailto:lesschasesk@gmail.com?subject=Uk%C3%A1%C5%BEka%20LessChase&amp;body=Dobr%C3%BD%20de%C5%88%2C%0A%0Am%C3%A1m%20z%C3%A1ujem%20o%2020-min%C3%BAtov%C3%BA%20uk%C3%A1%C5%BEku%20LessChase.%0A%0AFirma%3A%0AOblas%C5%A5%20(%C3%BA%C4%8Dtovn%C3%ADctvo%2C%20servis%2C%20in%C3%A9)%3A%0APribli%C5%BEn%C3%BD%20po%C4%8Det%20klientov%20alebo%20z%C3%A1kaziek%20mesa%C4%8Dne%3A%0ATelef%C3%B3n%3A%0AVyhovuj%C3%BAci%20term%C3%ADn%3A%0A">Napísať e-mail</a>
+<section class="band end"><div class="in">
+  <div><h2>Pozrite si LessChase pri práci</h2>
+  <p>Ukážka trvá 20 minút a&nbsp;prebieha online. Napíšte nám alebo zavolajte na <a href="tel:+421949145104">0949 145 104</a> a&nbsp;dohodneme termín.</p></div>
+  <a class="btn" href="/kontakt/">Dohodnúť 20-minútovú ukážku</a>
 </div></section>
 </main>
 
 <footer><div class="in">
-  <nav class="foot-nav" aria-label="Odkazy v pätičke"><a href="/ukazka/">Ukážka</a><a href="/ako-to-funguje/">Ako to funguje</a><a href="/pre-koho/">Pre koho</a><a href="/vypocet-casu/">Výpočet času</a><a href="/nasadenie/">Nasadenie</a><a href="/udaje-a-bezpecnost/">Bezpečnosť údajov</a><a href="/otazky/">Otázky</a><a href="/kontakt/">Kontakt</a><a href="/sukromie/">Ochrana súkromia</a></nav>
-  <img src="/logo-web.png" alt="LessChase" width="64" height="22" loading="lazy">
-  <span>© 2026 LessChase · Alex Novákov · <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> · <a href="tel:+421949145104" style="white-space:nowrap">0949 145 104</a></span>
+  <nav class="foot-nav" aria-label="Odkazy v pätičke"><a href="/ukazka/">Ukážka</a><a href="/ako-to-funguje/">Ako to funguje</a><a href="/pre-koho/">Pre koho</a><a href="/vypocet-casu/">Výpočet času</a><a href="/nasadenie/">Nasadenie</a><a href="/udaje-a-bezpecnost/">Bezpečnosť</a><a href="/otazky/">Otázky</a><a href="/kontakt/">Kontakt</a><a href="/sukromie/">Ochrana súkromia</a><a href="/app/">Prihlásiť sa</a></nav>
+  <img src="/logo-web.png" alt="LessChase" width="70" height="24" loading="lazy">
+  <span>© LessChase, Alex Novákov, <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a>, <a href="tel:+421949145104">0949 145 104</a></span>
 </div></footer>
-<script src="/app.js"></script>
+<script src="/app.js?v=20261229"></script>
 </body>
 </html>

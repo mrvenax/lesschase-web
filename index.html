@@ -3,19 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LessChase – zber a kontrola podkladov od klientov | Menej urgovania</title>
-<meta name="description" content="LessChase stráži podklady od klientov a zákazníkov: ukáže, čo chýba a čo je po termíne, a pripomienky odošle automaticky alebo po vašom schválení. Pre účtovné kancelárie a servisné firmy.">
+<title>LessChase – AI zamestnanec pre účtovné kancelárie</title>
+<meta name="description" content="LessChase má na starosti podklady od klientov: preberá doklady z e-mailu, sleduje, čo komu chýba, a po vašom schválení pošle urgenciu. Prácu mu zadávate v chate.">
 <link rel="canonical" href="https://lesschase.sk/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="sk_SK">
 <meta property="og:url" content="https://lesschase.sk/">
-<meta property="og:title" content="LessChase – zber a kontrola podkladov od klientov | Menej urgovania">
-<meta property="og:description" content="LessChase stráži podklady od klientov a zákazníkov: ukáže, čo chýba a čo je po termíne, a pripomienky odošle automaticky alebo po vašom schválení. Pre účtovné kancelárie a servisné firmy.">
+<meta property="og:title" content="LessChase – AI zamestnanec pre účtovné kancelárie">
+<meta property="og:description" content="LessChase má na starosti podklady od klientov: preberá doklady z e-mailu, sleduje, čo komu chýba, a po vašom schválení pošle urgenciu. Prácu mu zadávate v chate.">
 <meta property="og:site_name" content="LessChase">
-<meta property="og:image" content="https://lesschase.sk/media/lesschase-og.png">
+<meta property="og:image" content="https://lesschase.sk/media/lesschase-og-2.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="LessChase – Menej urgovania. Podklady pod kontrolou.">
+<meta property="og:image:alt" content="LessChase – AI zamestnanec pre vašu kanceláriu">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#112036">
 <link rel="icon" href="/ikona.png">
@@ -23,91 +23,103 @@
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
-<link rel="stylesheet" href="/styles.css">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"LessChase","applicationCategory":"BusinessApplication","operatingSystem":"Windows","inLanguage":"sk","url":"https://lesschase.sk/","description":"Aplikácia na zber a kontrolu podkladov od klientov a zákazníkov a prípravu pripomienok pre účtovné kancelárie a servisné firmy.","publisher":{"@type":"Organization","name":"LessChase","url":"https://lesschase.sk/","email":"lesschasesk@gmail.com","telephone":"+421949145104","logo":"https://lesschase.sk/logo.png"}}</script>
+<link rel="stylesheet" href="/styles.css?v=20261229">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LessChase", "applicationCategory": "BusinessApplication", "operatingSystem": "Web", "inLanguage": "sk", "url": "https://lesschase.sk/", "description": "AI zamestnanec pre účtovné kancelárie, ktorý má na starosti podklady od klientov.", "publisher": {"@type": "Organization", "name": "LessChase", "url": "https://lesschase.sk/", "email": "lesschasesk@gmail.com", "telephone": "+421949145104", "logo": "https://lesschase.sk/logo.png"}}</script>
 </head>
 <body class="no-js">
-<script>document.body.className=document.body.className.replace('no-js','');</script>
+<script>document.body.className='';</script>
+<a class="skip" href="#obsah">Preskočiť na obsah</a>
 <header id="top"><div class="nav">
   <a href="/" aria-label="LessChase – úvodná stránka"><img src="/logo-web.png" alt="LessChase" width="93" height="32"></a>
-  <div class="nav-right">
+  <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="site-nav"><span></span></button>
   <nav id="site-nav" aria-label="Hlavné menu">
     <a class="navlink" href="/ukazka/">Ukážka</a>
     <a class="navlink" href="/ako-to-funguje/">Ako to funguje</a>
     <a class="navlink" href="/pre-koho/">Pre koho</a>
-    <a class="navlink" href="/vypocet-casu/">Výpočet času</a>
     <a class="navlink" href="/nasadenie/">Nasadenie</a>
     <a class="navlink" href="/udaje-a-bezpecnost/">Bezpečnosť</a>
     <a class="navlink" href="/otazky/">Otázky</a>
+    <a class="navlink login" href="/app/">Prihlásiť sa</a>
     <a class="btn" href="/kontakt/">Dohodnúť ukážku</a>
   </nav>
-  <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="site-nav"><span></span></button>
-  </div>
 </div></header>
 
-<main>
-<section class="band hero" id="uvod"><div class="in">
-  <div class="hero-top">
-    <div class="hero-text">
-      <span class="eyebrow rv">Pre účtovné kancelárie a&nbsp;servisné firmy</span>
-      <h1 class="rv d1">Menej urgovania. <em>Podklady pod kontrolou.</em></h1>
-      <div class="rv d2">
-      <p class="lead">LessChase je aplikácia, ktorá stráži podklady od klientov a&nbsp;zákazníkov. Ukáže, čo od koho ešte chýba a&nbsp;čo je po termíne, a&nbsp;pripomienky podľa vášho plánu odošle z&nbsp;vášho e-mailu. Automaticky alebo až po vašom schválení.</p>
-      <ul class="benefits">
-        <li>Všetky chýbajúce podklady a&nbsp;zmeškané termíny na jednej obrazovke</li>
-        <li>Automatické pripomienky s&nbsp;presným zoznamom toho, čo chýba, a&nbsp;s&nbsp;termínom</li>
-        <li>Údaje zostávajú vo vašom počítači</li>
-      </ul>
-      <div class="cta">
-        <a class="btn" href="/kontakt/">Dohodnúť 20-minútovú ukážku</a>
-        <a class="btn ghost" href="/ukazka/">Vyskúšať interaktívnu ukážku</a>
-      </div>
-      <p class="contact-line">Napíšte na <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> alebo zavolajte na <a href="tel:+421949145104">0949 145 104</a></p>
+<main id="obsah">
+<section class="band hero"><div class="in">
+  <div>
+    <h1>AI zamestnanec pre vašu kanceláriu</h1>
+    <p class="slogan">Menej urgovania. Podklady pod kontrolou.</p>
+    <p class="lead">LessChase má v&nbsp;účtovnej kancelárii na starosti podklady od klientov. Preberá doklady, sleduje, čo komu chýba, a&nbsp;pripravuje urgencie. Prácu mu zadávate v&nbsp;chate a&nbsp;keď si nie je istý, opýta sa vás.</p>
+    <div class="cta"><a class="btn" href="/kontakt/">Dohodnúť 20-minútovú ukážku</a><a class="btn ghost" href="/ukazka/">Vyskúšať chat</a></div>
+    <p class="reach">Radšej zavoláte? <a href="tel:+421949145104">0949 145 104</a></p>
+  </div>
+  <div class="play">
+    <div class="win">
+      <div class="win-h"><span class="av"><img src="/ikona.png" alt="" width="24" height="22"></span><div><b>LessChase</b><small>AI zamestnanec, podklady od klientov</small></div></div>
+      <div class="log">
+        <div class="m me">Čo nám ešte chýba za minulý mesiac?</div>
+        <div class="m">Podklady chýbajú dvom klientom:<ul><li>Autoservis Dub: bankový výpis</li><li>Stavby Javor: prijaté faktúry, bankový výpis</li></ul></div>
+        <div class="m me">Priprav im urgencie.</div>
+        <div class="m">Urgencie sú pripravené a&nbsp;čakajú na vaše schválenie.<span class="done">Pripravené koncepty urgencií: 2</span></div>
+        <div class="ask"><b>Čaká na vaše rozhodnutie</b>Neviem, ktorému klientovi patrí doklad od majster.peter@example.sk („Faktúra za materiál“). Priraďte ho, prosím.</div>
       </div>
     </div>
-    <figure class="video rv d2">
-      <div class="video-frame">
-        <video id="promo" src="/media/lesschase-video.mp4" poster="/media/lesschase-video-nahlad.jpg" width="540" height="960" muted playsinline loop preload="none" controls aria-label="Video: LessChase za 25 sekúnd"></video>
-        <button type="button" class="video-play" id="promo-play" aria-label="Prehrať video"><span></span></button>
-      </div>
-      <figcaption>LessChase za 25 sekúnd</figcaption>
-    </figure>
+    <p class="cap">Ukážka rozhovoru. Klienti sú vymyslení.</p>
+  </div>
+</div></section>
+
+<section class="band sec"><div class="in">
+  <h2>Pracovná náplň</h2>
+  <p class="sub">Toto robí LessChase každý mesiac za vás. Rozhodnutia zostávajú vo vašich rukách.</p>
+  <div class="job">
+    <ul class="duties">
+      <li><h3>Preberá doklady</h3><p>Pravidelne kontroluje e-mailovú schránku kancelárie. Doklady mu môžete nahrať aj ručne alebo ich klient pošle cez vlastný odkaz.</p></li>
+      <li><h3>Rozpozná, čo prišlo</h3><p>Určí druh dokladu, klienta a&nbsp;obdobie, do ktorého patrí.</p></li>
+      <li><h3>Sleduje, čo chýba</h3><p>Pri každom klientovi vidíte, ktoré podklady ešte neposlal a&nbsp;čo je po termíne.</p></li>
+      <li><h3>Pripravuje urgencie</h3><p>Napíše klientovi e-mail s&nbsp;presným zoznamom chýbajúcich podkladov. Po vašom schválení ho odošle z&nbsp;vašej schránky.</p></li>
+      <li><h3>Pýta sa, keď si nie je istý</h3><p>Nejasný doklad nezaradí naslepo. Položí vám otázku a&nbsp;počká na odpoveď.</p></li>
+      <li><h3>Učí sa vaše pravidlá</h3><p>Čo mu v&nbsp;chate vysvetlíte, zapíše si do pracovnej príručky vašej kancelárie.</p></li>
+    </ul>
+    <div class="yours"><h3>Čo zostáva na vás</h3>
+      <ul class="ticks"><li>Schváliť urgenciu pred odoslaním</li><li>Rozhodnúť o&nbsp;doklade, pri ktorom si LessChase nie je istý</li><li>Skontrolovať obsah dokladov a&nbsp;zaúčtovať ich</li><li>Odborne poradiť klientovi</li></ul></div>
   </div>
 </div></section>
 
 <section class="band pos"><div class="in">
-  <h2 class="rv">Nenahrádza váš účtovný program. <span>Stráži, čo do neho ešte neprišlo.</span></h2>
-  <p class="rv d1">Faktúry, výpisy, protokoly či revízne správy dnes chodia e-mailom, cez WhatsApp alebo ich niekto prinesie osobne. Niekto musí sledovať, čo už prišlo, porovnávať to so zoznamom a&nbsp;pripomínať sa tým, ktorí meškajú. LessChase drží zoznam za vás: po zapísaní prijatého podkladu hneď vidíte, čo ešte chýba, a&nbsp;pripomienky odídu podľa plánu. Váš účtovný alebo servisný program zostáva tak, ako ho poznáte.</p>
+  <h2>Nenahrádza účtovný program ani účtovníka</h2>
+  <p>LessChase stráži, čo do účtovníctva ešte neprišlo. Účtujete ďalej v&nbsp;programe, na ktorý ste zvyknutí. LessChase funguje v&nbsp;prehliadači, takže nemusíte nič inštalovať.</p>
 </div></section>
 
-<section class="band sec"><div class="in">
-  <span class="eyebrow rv">LessChase</span>
-  <h2 class="rv">Všetko podstatné na jednom mieste</h2>
-  <div class="teasers">
-    <a class="teaser rv" href="/ukazka/"><h3>Ukážka</h3><p>Interaktívna ukážka aplikácie: prehľad podkladov, chýbajúce doklady, zmeškané termíny a&nbsp;pripravené pripomienky.</p><b>Viac →</b></a>
-    <a class="teaser rv d1" href="/ako-to-funguje/"><h3>Ako to funguje</h3><p>Štyri kroky od nastavenia po pripravenú pripomienku a&nbsp;jasný stav každého podkladu.</p><b>Viac →</b></a>
-    <a class="teaser rv d2" href="/pre-koho/"><h3>Pre koho</h3><p>LessChase pre účtovné kancelárie, servis a&nbsp;montáž a&nbsp;ďalšie firmy, ktoré každý mesiac zbierajú podklady.</p><b>Viac →</b></a>
-    <a class="teaser rv" href="/vypocet-casu/"><h3>Výpočet času</h3><p>Spočítajte, koľko času vám zaberá zháňanie podkladov a&nbsp;koľko vám LessChase môže orientačne ušetriť.</p><b>Viac →</b></a>
-    <a class="teaser rv d1" href="/nasadenie/"><h3>Nasadenie</h3><p>Od úvodného stretnutia po bežnú prevádzku: nastavenie na mieru, spustenie, zaškolenie a&nbsp;vyhodnotenie.</p><b>Viac →</b></a>
-    <a class="teaser rv d2" href="/udaje-a-bezpecnost/"><h3>Bezpečnosť údajov</h3><p>Údaje zostávajú vo vašom počítači, každá zmena sa zapisuje do histórie a&nbsp;zálohu urobíte jedným kliknutím.</p><b>Viac →</b></a>
-  </div>
+<section class="band sec"><div class="in says">
+  <div><h2>Napíšete mu ako kolegovi</h2>
+    <p class="sub">Nemusíte sa učiť nový systém. LessChase rozumie bežnej slovenčine, úlohu vykoná a&nbsp;napíše vám, čo urobil.</p>
+    <div class="cta"><a class="btn ghost" href="/ukazka/">Vyskúšať chat s&nbsp;vymyslenými klientmi</a></div></div>
+  <ul class="quotes">
+    <li>Komu ešte chýba bankový výpis?</li>
+    <li>Kvety Lipa tento mesiac nemajú pokladničné doklady.</li>
+    <li>Priprav urgenciu pre Autoservis Dub.</li>
+    <li>Zapamätaj si, že bločky z&nbsp;tankovania patria k&nbsp;pokladničným dokladom.</li>
+  </ul>
 </div></section>
 
-<section class="band end" id="kontakt"><div class="in">
-  <div>
-    <h2 class="rv">Pozrite si LessChase na vlastné oči</h2>
-    <p class="rv d1">Napíšte nám alebo zavolajte, aké podklady zbierate a&nbsp;čo vás najviac zdržiava. Navrhneme termín 20-minútovej online ukážky, ktorý vám bude vyhovovať.</p>
-    <div class="links rv d2"><a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a><a href="tel:+421949145104">0949 145 104</a></div>
-  </div>
-  <a class="btn rv d2" href="mailto:lesschasesk@gmail.com?subject=Uk%C3%A1%C5%BEka%20LessChase&amp;body=Dobr%C3%BD%20de%C5%88%2C%0A%0Am%C3%A1m%20z%C3%A1ujem%20o%2020-min%C3%BAtov%C3%BA%20uk%C3%A1%C5%BEku%20LessChase.%0A%0AFirma%3A%0AOblas%C5%A5%20(%C3%BA%C4%8Dtovn%C3%ADctvo%2C%20servis%2C%20in%C3%A9)%3A%0APribli%C5%BEn%C3%BD%20po%C4%8Det%20klientov%20alebo%20z%C3%A1kaziek%20mesa%C4%8Dne%3A%0ATelef%C3%B3n%3A%0AVyhovuj%C3%BAci%20term%C3%ADn%3A%0A">Napísať e-mail</a>
+<section class="band sec soft"><div class="in links3">
+  <div><h2>Koľko času vám zaberá urgovanie?</h2><p>Zadajte počet klientov a&nbsp;minúty. Hneď uvidíte orientačný odhad.</p><a href="/vypocet-casu/">Spočítať si čas</a></div>
+  <div><h2>Kde sú údaje klientov?</h2><p>Otvorene píšeme, kde sú doklady uložené a&nbsp;kto ich spracúva.</p><a href="/udaje-a-bezpecnost/">Prečítať si o&nbsp;bezpečnosti</a></div>
+  <div><h2>Ako LessChase nastúpi?</h2><p>Klientov, termíny aj pravidlá vašej kancelárie nastavíme spolu.</p><a href="/nasadenie/">Pozrieť si nasadenie</a></div>
+</div></section>
+
+<section class="band end"><div class="in">
+  <div><h2>Pozrite si LessChase pri práci</h2>
+  <p>Ukážka trvá 20 minút a&nbsp;prebieha online. Napíšte nám alebo zavolajte na <a href="tel:+421949145104">0949 145 104</a> a&nbsp;dohodneme termín.</p></div>
+  <a class="btn" href="/kontakt/">Dohodnúť 20-minútovú ukážku</a>
 </div></section>
 </main>
 
 <footer><div class="in">
-  <nav class="foot-nav" aria-label="Odkazy v pätičke"><a href="/ukazka/">Ukážka</a><a href="/ako-to-funguje/">Ako to funguje</a><a href="/pre-koho/">Pre koho</a><a href="/vypocet-casu/">Výpočet času</a><a href="/nasadenie/">Nasadenie</a><a href="/udaje-a-bezpecnost/">Bezpečnosť údajov</a><a href="/otazky/">Otázky</a><a href="/kontakt/">Kontakt</a><a href="/sukromie/">Ochrana súkromia</a></nav>
-  <img src="/logo-web.png" alt="LessChase" width="64" height="22" loading="lazy">
-  <span>© 2026 LessChase · Alex Novákov · <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a> · <a href="tel:+421949145104" style="white-space:nowrap">0949 145 104</a></span>
+  <nav class="foot-nav" aria-label="Odkazy v pätičke"><a href="/ukazka/">Ukážka</a><a href="/ako-to-funguje/">Ako to funguje</a><a href="/pre-koho/">Pre koho</a><a href="/vypocet-casu/">Výpočet času</a><a href="/nasadenie/">Nasadenie</a><a href="/udaje-a-bezpecnost/">Bezpečnosť</a><a href="/otazky/">Otázky</a><a href="/kontakt/">Kontakt</a><a href="/sukromie/">Ochrana súkromia</a><a href="/app/">Prihlásiť sa</a></nav>
+  <img src="/logo-web.png" alt="LessChase" width="70" height="24" loading="lazy">
+  <span>© LessChase, Alex Novákov, <a href="mailto:lesschasesk@gmail.com">lesschasesk@gmail.com</a>, <a href="tel:+421949145104">0949 145 104</a></span>
 </div></footer>
-<script src="/app.js"></script>
+<script src="/app.js?v=20261229"></script>
 </body>
 </html>
