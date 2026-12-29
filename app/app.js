@@ -31,6 +31,7 @@ const T = {
  copy:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
  refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+ trend:'<path d="M4 19V5M4 19h16"/><path d="m8 14 4-4 3 3 5-6"/>',
  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
  book:'<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 16h10"/>'
 };
@@ -96,7 +97,7 @@ let DB;
 
 /* ---------- stav ---------- */
 const S = { user: null, me: null, oid: null, o: null, period: defPeriod(), dt: [], cl: [], cdt: [], rq: [], ib: [], at: [], rm: [], mb: null,
- qs: [], chat: [], hb: [], typing: false, ibf: 'cakaju', sel: null, file: {}, cf: 'all', cq: '', usel: null, uchk: {}, needPw: false, busy: false };
+ qs: [], chat: [], hb: [], wr: null, typing: false, ibf: 'cakaju', sel: null, file: {}, cf: 'all', cq: '', usel: null, uchk: {}, needPw: false, busy: false };
 const dtById = id => S.dt.find(d => d.id === id);
 const clById = id => S.cl.find(c => c.id === id);
 const reqsOf = c => S.rq.filter(r => r.client_id === c.id);
@@ -142,7 +143,7 @@ async function loadAll() {
 }
 async function loadPeriod() {
  if (S.cl.length) await DB.rpc('ensure_period', { p_office: S.oid, p_period: S.period });
- S.rq = await DB.q('requirements', { office_id: S.oid, period: S.period });
+ [S.rq, S.wr] = await Promise.all([DB.q('requirements', { office_id: S.oid, period: S.period }), DB.rpc('work_report', { p_office: S.oid }).catch(e => { console.warn(e); return null; })]);
 }
 async function refresh() {
  if (!S.oid || document.hidden || layer.innerHTML || S.busy) return;
@@ -183,7 +184,7 @@ function configMissing() {
 }
 
 /* ---------- hlavná kostra ---------- */
-const NAV = [['lesschase', 'LessChase', 'chat', () => S.qs.length], ['prehlad', 'Prehľad', 'home'], ['dorucene', 'Doručené', 'inbox', () => pending().length], ['klienti', 'Klienti', 'users'], ['urgencie', 'Urgencie', 'send', () => drafts().length], ['nastavenia', 'Nastavenia', 'cog']];
+const NAV = [['lesschase', 'LessChase', 'chat', () => S.qs.length], ['prehlad', 'Prehľad', 'home'], ['dorucene', 'Doručené', 'inbox', () => pending().length], ['klienti', 'Klienti', 'users'], ['urgencie', 'Urgencie', 'send', () => drafts().length], ['vysledky', 'Výsledky', 'trend'], ['nastavenia', 'Nastavenia', 'cog']];
 let route = 'lesschase', sub = '';
 function shell() {
  $('#root').innerHTML = `<div class="app"><aside class="side" id="side"></aside><div class="main">
@@ -204,7 +205,7 @@ function side() {
  $('#dl').textContent = `termín ${d.getDate()}. ${d.getMonth() + 1}.` + (n >= 0 && n <= 20 ? ` · ${n === 0 ? 'dnes' : 'o ' + dny(n)}` : '');
  const nm = (S.me && S.me.full_name) || S.user.email; $('#ava').textContent = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('') || 'LC'; $('#ava').title = nm;
 }
-const V = { lesschase: vLessChase, prehlad: vPrehlad, dorucene: vDorucene, klienti: vKlienti, urgencie: vUrgencie, nastavenia: vNastavenia };
+const V = { lesschase: vLessChase, prehlad: vPrehlad, dorucene: vDorucene, klienti: vKlienti, urgencie: vUrgencie, vysledky: vVysledky, nastavenia: vNastavenia };
 function render(keep) {
  const h = decodeURIComponent((location.hash || '').slice(1)); const [r, s] = h.split('/');
  const changed = r !== route; route = V[r] ? r : 'lesschase'; sub = s || '';
@@ -266,7 +267,8 @@ function vPrehlad() {
   ${[['Čaká na potvrdenie', pend, pend ? 'doklady, pri ktorých si LessChase nie je istý' : '<b>všetko skontrolované</b>', 'inbox', '#dorucene'],
      ['Kompletní klienti', `${done.length}/${withReq.length}`, `za ${esc(pLabel(S.period))}`, 'users', '#klienti'],
      ['Chýbajúce podklady', all.filter(r => r.status === 'chyba').length, retN ? `${retN} vrátené na opravu` : `u ${miss.length} klientov`, 'alert', '#klienti/chyba'],
-     ['Priradené automaticky', autoN, 'bez vašej práce v tomto období', 'spark', '#dorucene/priradene']]
+     ['Priradené automaticky', autoN, 'bez vašej práce v tomto období', 'spark', '#dorucene/priradene'],
+     ...(S.wr ? [['Ušetrený čas (odhad)', fMin(saving(workOf(S.period)).net), 'z čoho sa počíta', 'clock', '#vysledky']] : [])]
    .map(k => `<a class="panel kpi" href="${k[4]}"><div class="l"><span class="ico">${ic(k[3])}</span>${k[0]}</div><div class="v">${k[1]}</div><div class="s">${k[2]}</div></a>`).join('')}
  </div>
  <div class="g two">
@@ -495,6 +497,53 @@ function vUrgencie() {
    <div class="acts">${u.status === 'schvalena' ? `<button class="btn" type="button" data-a="rem-back" data-id="${u.id}">${ic('undo')}Vrátiť do konceptov</button>` : `<button class="btn pri" type="submit">${ic('send')}${u.status === 'chyba' ? 'Skúsiť znova' : 'Schváliť a odoslať'}</button><button class="btn" type="button" data-a="rem-save" data-id="${u.id}">Uložiť úpravu</button><button class="btn bad" type="button" data-a="rem-cancel" data-id="${u.id}">${ic('x')}Neposielať</button>`}</div>
   </form>` : `<section class="panel empty"><h2>Žiadna otvorená urgencia</h2><p>${S.o.reminder_mode === 'vypnute' ? 'Automatická príprava je vypnutá. Urgenciu pripravíte tlačidlom vyššie alebo pri klientovi.' : `LessChase ich pripraví sám ${dny(S.o.reminder_start_days)} pred termínom. Hneď ich pripravíte tlačidlom vyššie.`}</p></section>`}
  </div>`;
+}
+
+/* ---------- Výsledky (čo LessChase urobil a koľko času to ušetrilo) ---------- */
+const SAVE_DEF = { save_doc_min: 3, save_check_min: 1, save_reminder_min: 5, save_approve_min: 1, save_hour_rate: 15 };
+const saveVal = k => Number(S.o[k] ?? SAVE_DEF[k]);
+const workOf = p => (S.wr || []).find(x => x.period === p) || { period: p, docs_auto: 0, docs_confirmed: 0, docs_fixed: 0, reminders_sent: 0, reminders_approved: 0 };
+const nf = (n, d = 1) => Number(n).toLocaleString('sk-SK', { maximumFractionDigits: d });
+const fMin = m => { const a = Math.round(Math.abs(m)), h = Math.floor(a / 60), r = a % 60; return (m < 0 && a ? '−' : '') + (h ? `${h} h${r ? ` ${r} min` : ''}` : `${r} min`); };
+function saving(w) {
+ const lines = [
+  ['Doklady, ktoré zaradil sám', w.docs_auto, saveVal('save_doc_min'), 1],
+  ['Doklady, pri ktorých ste jeho návrh len potvrdili', w.docs_confirmed, saveVal('save_doc_min'), 1],
+  ['Odoslané urgencie', w.reminders_sent, saveVal('save_reminder_min'), 1],
+  ['Vaša kontrola a oprava dokladov', w.docs_confirmed + w.docs_fixed, saveVal('save_check_min'), -1],
+  ['Vaše schvaľovanie urgencií', w.reminders_approved, saveVal('save_approve_min'), -1]
+ ].map(([label, n, min, sign]) => ({ label, n, min, sign, total: sign * n * min }));
+ return { lines, net: lines.reduce((a, l) => a + l.total, 0) };
+}
+const eur = m => nf(m / 60 * saveVal('save_hour_rate'), 0) + ' €';
+function vVysledky() {
+ const head = `<div class="hd"><div><h1>Výsledky</h1><p>Čo LessChase urobil s podkladmi za ${esc(pLabel(S.period))} a koľko času vám tým odhadom ušetril. Počty sú zo skutočných záznamov, čas je odhad podľa vašich predpokladov.</p></div></div>`;
+ if (!S.wr) return head + '<section class="panel empty"><h2>Prehľad sa nepodarilo načítať</h2><p>Skúste to o chvíľu znova.</p></section>';
+ const w = workOf(S.period), sv = saving(w), docs = w.docs_auto + w.docs_confirmed;
+ const field = (k, l, max) => `<label class="f">${l}<input class="in" type="number" name="${k}" min="0" max="${max}" step="0.5" required value="${saveVal(k)}"></label>`;
+ return `${head}
+ <div class="g kpis">${[
+   ['Ušetrený čas (odhad)', fMin(sv.net), 'po odpočítaní vašej kontroly', 'clock'],
+   ['Zaradené doklady', docs, w.docs_auto === docs ? 'všetky bez vášho zásahu' : `${w.docs_auto} bez vášho zásahu, ${w.docs_confirmed} ste potvrdili`, 'file'],
+   ['Odoslané urgencie', w.reminders_sent, w.reminders_approved ? `${w.reminders_approved} ste schválili` : 'bez vášho zásahu', 'send'],
+   ['Hodnota času (odhad)', eur(sv.net), `pri ${nf(saveVal('save_hour_rate'), 2)} € za hodinu práce`, 'trend']]
+  .map(k => `<div class="panel kpi"><div class="l"><span class="ico">${ic(k[3])}</span>${k[0]}</div><div class="v">${k[1]}</div><div class="s">${docs || w.reminders_sent || k[3] === 'trend' || k[3] === 'clock' ? k[2] : 'za toto obdobie zatiaľ nič'}</div></div>`).join('')}</div>
+ <div class="g two">
+  <section class="panel"><div class="ph"><h2>Ako odhad vznikol</h2><span>${esc(pLabel(S.period))}</span></div>
+   <div class="tbl"><table class="ct wr"><thead><tr><th>Úkon</th><th>Počet</th><th>Minút</th><th>Spolu</th></tr></thead><tbody>
+   ${sv.lines.map(l => `<tr><td>${l.label}</td><td>${l.n}</td><td>${nf(l.min)}</td><td>${l.total < 0 ? '' : l.total ? '+' : ''}${fMin(l.total)}</td></tr>`).join('')}
+   </tbody><tfoot><tr><th scope="row" colspan="3">Ušetrený čas</th><td>${fMin(sv.net)}</td></tr></tfoot></table></div>
+   <p class="wrn">${w.docs_fixed ? `Doklady, pri ktorých ste museli niečo zmeniť alebo doplniť (${w.docs_fixed}), sa ako úspora nerátajú. ` : ''}Doklady, ktoré ste nahrali sami, a doklady čakajúce na potvrdenie v prehľade nie sú.</p>
+  </section>
+  <form class="panel" data-form="saveset"><div class="ph"><h2>Predpoklady</h2>${S.o.save_set_at ? tag(['Vaše hodnoty', 't-ok']) : tag(['Predvolené odhady', 't-mut'])}</div>
+   <div class="form"><p class="full" style="margin:0;color:var(--mut);font-size:14px">${S.o.save_set_at ? `Uložené ${fDT(S.o.save_set_at)}. Zmena prepočíta všetky obdobia.` : 'Zatiaľ počítame s našimi odhadmi. Zadajte, koľko to trvá u vás, a výsledok bude presnejší.'}</p>
+   ${field('save_doc_min', 'Ručné zaradenie jedného dokladu (min)', 120)}${field('save_check_min', 'Kontrola dokladu v LessChase (min)', 120)}
+   ${field('save_reminder_min', 'Ručné napísanie jednej urgencie (min)', 120)}${field('save_approve_min', 'Schválenie jednej urgencie (min)', 120)}
+   ${field('save_hour_rate', 'Cena hodiny práce (€)', 1000)}
+   <div class="full"><button class="btn pri" type="submit">Uložiť a prepočítať</button></div></div></form>
+ </div>
+ ${S.wr.length ? `<section class="panel" style="margin-top:16px"><div class="ph"><h2>Podľa období</h2><span>najviac 12 posledných</span></div><div class="tbl"><table class="ct wr obd"><thead><tr><th>Obdobie</th><th>Doklady</th><th>Urgencie</th><th>Čas</th><th>Hodnota</th></tr></thead><tbody>
+ ${S.wr.map(x => { const n = saving(x).net; return `<tr><td>${esc(pLabel(x.period))}</td><td>${x.docs_auto + x.docs_confirmed}</td><td>${x.reminders_sent}</td><td>${fMin(n)}</td><td>${eur(n)}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}`;
 }
 
 /* ---------- Nastavenia ---------- */
@@ -741,6 +790,9 @@ document.addEventListener('submit', async e => {
     finally { S.typing = false; render(true); const t = $('textarea[name="m"]'); if (t) t.focus(); } break; }
    case 'hb': await run(async () => { const t = fd.get('text').trim(); if (!t) throw new Error('Napíšte pravidlo.'); await DB.ins('handbook', [{ office_id: S.oid, text: t, source: 'rucne' }]); await loadAll(); render(true); }, 'Pravidlo pridané'); break;
    case 'notify': await run(async () => { S.o = (await DB.upd('offices', { id: S.oid }, { notify_email: fd.get('notify_email').trim(), notify_questions: !!fd.get('notify_questions') }))[0]; render(true); }, 'Uložené'); break;
+   case 'saveset': await run(async () => { const p = { save_set_at: new Date().toISOString() };
+     for (const k of Object.keys(SAVE_DEF)) { const v = parseFloat(String(fd.get(k)).replace(',', '.')); if (!(v >= 0)) throw new Error('Doplňte všetky hodnoty, môžu byť aj nula.'); p[k] = v; }
+     S.o = (await DB.upd('offices', { id: S.oid }, p))[0]; render(true); }, 'Uložené a prepočítané'); break;
    case 'me': await run(async () => { const n = fd.get('full').trim(); await DB.upd('members', { office_id: S.oid, user_id: S.user.id }, { full_name: n }); S.me.full_name = n; render(true); }, 'Uložené'); break;
    case 'pw': await run(async () => { if (fd.get('pw') !== fd.get('pw2')) throw new Error('Heslá sa nezhodujú.'); if (fd.get('pw').length < 10) throw new Error('Heslo musí mať aspoň 10 znakov.'); await DB.setPw(fd.get('pw')); f.reset(); }, 'Heslo zmenené'); break;
   }
