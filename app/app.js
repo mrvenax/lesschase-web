@@ -412,7 +412,7 @@ function payRow(b) {
  const d = b.doc_id && S.ib.find(m => m.id === b.doc_id), t = b.status, bt = (a, l, cls = '') => `<button class="btn sm ${cls}" data-a="${a}" data-id="${b.id}">${l}</button>`;
  return `<div class="prow"><div class="pm"><b>${esc(b.party || b.note || 'Bez názvu')}</b><span class="m">${fD(new Date(b.day + 'T00:00'))}${b.vs ? ' · VS ' + esc(b.vs) : ''} · ${b.amount < 0 ? 'odišla z účtu' : 'prišla na účet'}</span></div>
   <div class="pa"><b>${b.amount < 0 ? '−' : '+'}${amt(b.amount, b.currency)}</b>${tag(PS[t])}</div>
-  ${b.reason || d ? `<div class="m pr">${esc(b.reason)}${d ? ` <a href="#dorucene" data-a="open-ib" data-id="${d.id}">${esc(docLabel(d))}</a>` : ''}</div>` : ''}
+  ${b.reason || d ? `<div class="m pwhy">${esc(b.reason)}${d ? ` <a href="#dorucene" data-a="open-ib" data-id="${d.id}">${esc(docLabel(d))}</a>` : ''}</div>` : ''}
   <div class="flt px">${t === 'na_kontrolu' ? (d ? bt('pay-yes', 'Áno, patrí k nej', 'pri') : '') + bt('pay-doc', d ? 'Iná faktúra' : 'Faktúru máme') + bt('pay-no', 'Faktúru netreba') + bt('pay-miss', 'Faktúra chýba')
    : t === 'chyba' ? bt('pay-doc', 'Faktúru máme') + bt('pay-no', 'Faktúru netreba') : bt('pay-back', 'Zmeniť')}</div></div>`;
 }

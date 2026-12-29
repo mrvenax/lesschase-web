@@ -290,4 +290,4 @@ a.sync:hover{border-color:var(--ln2)}
 .prow .pm .m{display:block;margin-top:2px}
 .prow .pm b{overflow-wrap:anywhere}
 .prow .pa{display:flex;flex-direction:column;align-items:flex-end;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.prow .pr,.prow .px{grid-column:1/-1}
+.prow .pwhy,.prow .px{grid-column:1/-1}
