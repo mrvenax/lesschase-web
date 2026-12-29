@@ -61,6 +61,30 @@ MSG_SCHEMA = {
 }
 
 
+RULE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "timing": {"type": "boolean", "description": "true, len ak pravidlo hovorí, že sa niečo nemá urgovať pred určitým dňom v mesiaci"},
+        "from_day": {"type": "integer", "description": "prvý deň v mesiaci (1 až 31), keď sa už urgovať smie; 0, ak to pravidlo neurčuje"},
+        "all_clients": {"type": "boolean", "description": "true, len ak pravidlo platí pre všetkých klientov"},
+        "clients": {"type": "array", "items": {"type": "string"}, "description": "presné názvy zo zoznamu klientov, ktorých sa pravidlo týka"},
+        "doc_types": {"type": "array", "items": {"type": "string"}, "description": "kľúče podkladov, ktorých sa týka; prázdne = všetky"},
+    },
+    "required": ["timing", "from_day", "all_clients", "clients", "doc_types"],
+    "additionalProperties": False,
+}
+
+
+def rule_prompt(rule, clients, types) -> str:
+    return (
+        "Si LessChase, AI zamestnanec slovenskej účtovnej kancelárie. Prečítaj pravidlo z pracovnej príručky a urči, "
+        "či posúva termín, odkedy sa smie klient urgovať o podklady.\n"
+        "Príklad: 'Firma X posiela výpisy až 10. deň, neurguj ich skôr' = timing true, from_day 10, clients [Firma X], doc_types [bv].\n"
+        "Ak pravidlo nehovorí o dni v mesiaci, timing je false. Nič si nedomýšľaj.\n"
+        f"Klienti: {'; '.join(clients) or 'žiadni'}.\nTypy podkladov: {', '.join(f'{t.key} = {t.label}' for t in types)}.\n\nPravidlo: {rule[:1000]}"
+    )
+
+
 def handbook_text(handbook: list[str]) -> str:
     if not handbook:
         return ""
@@ -165,6 +189,9 @@ class GeminiAI:
     def read_message(self, text, subject, client_name, missing, types, today, handbook=()) -> dict | None:
         return self._call([{"text": msg_prompt(text, subject, client_name, missing, types, today, list(handbook))}], MSG_SCHEMA)
 
+    def read_rule(self, rule, clients, types) -> dict | None:
+        return self._call([{"text": rule_prompt(rule, clients, types)}], RULE_SCHEMA)
+
 
 # ---------- Anthropic Claude ----------
 class ClaudeAI:
@@ -201,6 +228,9 @@ class ClaudeAI:
 
     def read_message(self, text, subject, client_name, missing, types, today, handbook=()):
         return self._call([{"type": "text", "text": msg_prompt(text, subject, client_name, missing, types, today, list(handbook))}], MSG_SCHEMA)
+
+    def read_rule(self, rule, clients, types):
+        return self._call([{"type": "text", "text": rule_prompt(rule, clients, types)}], RULE_SCHEMA)
 
 
 def from_env(env=os.environ):
