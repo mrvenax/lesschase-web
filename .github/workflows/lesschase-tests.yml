@@ -55,3 +55,10 @@ jobs:
           LESSCHASE_AI_PROVIDER: ${{ vars.LESSCHASE_AI_PROVIDER }}
           LESSCHASE_AI_MODEL: ${{ vars.LESSCHASE_AI_MODEL }}
         run: if [ -n "$GEMINI_API_KEY" ]; then python worker/sim_month.py; else echo "Bez kľúča, preskakujem."; fi
+      - name: Čítanie vymysleného skenu a výpisu cez AI
+        if: always()
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          LESSCHASE_AI_PROVIDER: ${{ vars.LESSCHASE_AI_PROVIDER }}
+          LESSCHASE_AI_MODEL: ${{ vars.LESSCHASE_AI_MODEL }}
+        run: if [ -n "$GEMINI_API_KEY" ]; then python worker/check_ai.py; fi

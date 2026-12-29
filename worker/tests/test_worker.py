@@ -109,7 +109,8 @@ def env(tmp_path, monkeypatch):
     db = psycopg.connect(url, autocommit=True)
     for f in ("tests/sql/stub.sql", "supabase/migrations/20261213000000_lesschase.sql", "supabase/migrations/20261217000000_lesschase2.sql",
               "supabase/migrations/20261229000000_urgencie.sql", "supabase/migrations/20261229120000_neurgovat_pred.sql",
-              "supabase/migrations/20261229210000_prinos.sql", "supabase/migrations/20261229220000_mazanie_a_prava.sql"):
+              "supabase/migrations/20261229210000_prinos.sql", "supabase/migrations/20261229220000_mazanie_a_prava.sql",
+              "supabase/migrations/20261229230000_platby.sql"):
         db.execute(open(os.path.join(ROOT, f), encoding="utf-8").read())
     db.execute("grant select, insert, update, delete on all tables in schema public to service_role")
     uid = "00000000-0000-0000-0000-00000000000a"
@@ -186,7 +187,8 @@ def test_mail_intake_classify_and_reminders(env):
     assert db.execute("select count(*) from inbox").fetchone()[0] == 5
     req = dict(db.execute("select d.key, r.status from requirements r join doc_types d on d.id=r.doc_type_id where r.client_id=%s and period='2026-11'",
                           (env["novak"],)).fetchall())
-    assert req == {"pf": "prijate", "vf": "prijate", "bv": "prijate"}
+    # výpis bez čitateľných pohybov: či sú faktúry všetky, zatiaľ nevieme
+    assert req == {"pf": "ciastocne", "vf": "ciastocne", "bv": "prijate"}
     assert db.execute("select count(*) from attachments").fetchone()[0] == 5
     # urgencie: termín 15. 12., urgovanie od 10. 12., automatický režim → odošle sa
     run(env, datetime(2026, 12, 10, 8, 5, tzinfo=TZ))
@@ -246,6 +248,11 @@ class FakeAI:
         if self.down:
             raise W.ailib.AIUnavailable("429")
         return self.doc
+
+    def read_statement(self, data, mime, filename):
+        if self.down:
+            raise W.ailib.AIUnavailable("429")
+        return None
 
     def read_rule(self, rule, clients, types):
         if self.down:
@@ -339,7 +346,7 @@ def test_uncertain_document_becomes_question_and_answer_teaches(env):
     db.execute("reset role")
     st = db.execute("select r.status from requirements r join doc_types d on d.id=r.doc_type_id where client_id=%s and d.key='pf' and period='2026-11'",
                     (env["novak"],)).fetchone()[0]
-    assert st == "prijate"
+    assert st == "ciastocne"  # jedna faktúra ešte nie sú všetky
     assert db.execute("select count(*) from questions where status='otvorena'").fetchone()[0] == 0
     assert db.execute("select status from inbox where subject='Doklad'").fetchone()[0] == "ignorovane"
     assert db.execute("select count(*) from handbook where source='odpoved'").fetchone()[0] == 1
@@ -518,6 +525,179 @@ def test_remind_from_day_in_reminders(env):
     body = db.execute("select body from reminders where client_id=%s", (env["novak"],)).fetchone()[0]
     assert "prijaté faktúry" in body
     assert today == 31 or "bankový výpis" not in body
+
+
+# ---------- platby z výpisu ----------
+DEC = datetime(2026, 12, 7, 7, 0, tzinfo=TZ)
+NOVAK_MAIL = "uctovnictvo@novakstavby.sk"
+
+
+def statement_pdf(*rows, start="1 000,00", end):
+    return pdf_bytes(["VYPIS Z UCTU 11/2026", "Majitel uctu: Novak Stavby s.r.o., ICO: 36811274", "Obdobie: 1.11.2026 - 30.11.2026",
+                      f"Pociatocny zostatok {start} EUR", *rows, f"Konecny zostatok {end} EUR"])
+
+
+def invoice_pdf(no, supplier, amount, day="10.11.2026"):
+    return pdf_bytes([f"FAKTURA c. {no}", f"Dodavatel: {supplier}, ICO: 47125836", "Odberatel: Novak Stavby s.r.o., ICO: 36811274",
+                      f"Variabilny symbol: {no}", f"Datum vystavenia: {day}", f"Spolu na uhradu: {amount} EUR"])
+
+
+ROWS = ["12.11.2026 Orange Slovensko, a.s. VS 2026117 -84,50", "15.11.2026 Drevo Test s.r.o. VS 501 -300,00",
+        "20.11.2026 Mesto Senec VS 77 +500,00", "30.11.2026 Poplatok za vedenie uctu -5,00"]
+
+
+def req(env, key, client="novak", period="2026-11"):
+    r = env["db"].execute("select r.status from requirements r join doc_types d on d.id=r.doc_type_id where r.client_id=%s and d.key=%s and r.period=%s",
+                          (env[client], key, period)).fetchone()
+    return r and r[0]
+
+
+def pays(env):
+    return {str(a): s for a, s in env["db"].execute("select amount, status from bank_payments").fetchall()}
+
+
+def test_first_invoice_no_longer_ticks_off_everything_until_statement_covers_it(env):
+    db = env["db"]
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Faktúra", "fa_501.pdf", invoice_pdf("501", "Drevo Test s.r.o.", "300,00"))]
+    run(env, DEC)
+    assert req(env, "pf") == "ciastocne"
+    FakeIMAP.messages.append(mail(NOVAK_MAIL, "Výpis", "vypis.pdf", statement_pdf(*ROWS, end="1 110,50")))
+    run(env, DEC)
+    assert pays(env) == {"-84.50": "chyba", "-300.00": "sparovane", "500.00": "chyba", "-5.00": "netreba"}
+    assert (req(env, "pf"), req(env, "vf"), req(env, "bv")) == ("ciastocne", "chyba", "prijate")
+    chat = " ".join(r[0] for r in db.execute("select content from chat_messages").fetchall())
+    assert "12. 11. 2026, 84,50 €, Orange Slovensko" in chat
+    # urgencia vypíše presné platby
+    db.execute("select prepare_reminders(%s,'2026-11',true)", (env["office"],))
+    body = db.execute("select body from reminders where client_id=%s", (env["novak"],)).fetchone()[0]
+    assert "prijaté faktúry k platbám z účtu:\n   • 12. 11. 2026, 84,50 €, Orange Slovensko, a.s., VS 2026117" in body
+    assert "vydané faktúry k prijatým platbám na účet:\n   • 20. 11. 2026, 500,00 €, Mesto Senec, VS 77" in body
+    assert "300,00" not in body and "5,00 €, Poplatok" not in body
+    # dôjde chýbajúca faktúra: podklad je kompletný a neodoslaná urgencia sa skráti
+    FakeIMAP.messages.append(mail(NOVAK_MAIL, "Orange", "orange.pdf", invoice_pdf("2026117", "Orange Slovensko, a.s.", "84,50")))
+    run(env, DEC)
+    assert req(env, "pf") == "prijate"
+    body, st = db.execute("select body, status from reminders where client_id=%s", (env["novak"],)).fetchone()
+    assert "Orange" not in body and "Mesto Senec" in body and st == "koncept"
+    # vrátenie jednej faktúry nezhodí celý podklad na „chýba“
+    db.execute("select undo_inbox(id) from inbox where subject='Orange'")
+    assert req(env, "pf") == "ciastocne" and pays(env)["-84.50"] == "chyba"
+
+
+def test_resent_statement_does_not_double_payments(env):
+    st = statement_pdf(*ROWS, end="1 110,50")
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Výpis", "vypis.pdf", st), mail(NOVAK_MAIL, "Výpis znova", "vypis.pdf", st)]
+    run(env, DEC)
+    assert env["db"].execute("select count(*) from bank_payments").fetchone()[0] == 4
+    first = env["db"].execute("select inbox_id from bank_payments limit 1").fetchone()[0]
+    env["db"].execute("select undo_inbox(%s)", (first,))
+    assert env["db"].execute("select count(*) from bank_payments").fetchone()[0] == 0
+    run(env, DEC)  # platby sa vrátia z druhého výpisu
+    assert env["db"].execute("select count(*) from bank_payments where inbox_id<>%s", (first,)).fetchone()[0] == 4
+
+
+def test_unverified_statement_never_completes_nor_chases(env):
+    doc = {"doc_type": "bv", "doc_type_sure": True, "summary": "Výpis", "customer_ico": "36811274", "period": "2026-11", "period_sure": True}
+
+    class AI(FakeAI):
+        def read_statement(self, *a):
+            return {"account_iban": "", "from": "2026-11-01", "to": "2026-11-30", "opening_balance": "100,00", "closing_balance": "0,00", "transactions": [
+                {"date": "2026-11-12", "amount": "-84,50", "currency": "EUR", "counterparty": "Orange", "iban": "", "vs": "", "note": ""}]}
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "", "IMG_1.jpg", b"\xff\xd8" + os.urandom(40_000), "image/jpeg"),
+                         mail(NOVAK_MAIL, "Faktúra", "fa.pdf", invoice_pdf("9", "Iná Firma s.r.o.", "11,00"))]
+    run(env, DEC, AI(doc=doc))
+    assert pays(env) == {"-84.50": "na_kontrolu"} and req(env, "bv") == "prijate"
+    q = env["db"].execute("select text, options from questions where kind='ine'").fetchone()
+    assert "nie som istý" in q[0] and q[1][0]["action"] == "payments"
+
+
+def test_unreadable_statement_becomes_question(env):
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Výpis", "vypis.pdf", pdf_bytes(["Vypis z uctu", "Obdobie 1.11.2026 - 30.11.2026"]))]
+    run(env, DEC)
+    assert "nevedel prečítať" in env["db"].execute("select text from questions where kind='ine'").fetchone()[0]
+    run(env, DEC)
+    assert env["db"].execute("select count(*) from questions").fetchone()[0] == 1
+
+
+def test_ai_outage_is_retried_before_giving_up(env):
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Výpis november", "vypis_2026_11.pdf", pdf_bytes(["Vypis z uctu", "Obdobie 1.11.2026 - 30.11.2026"]))]
+    run(env, DEC, FakeAI(down=True))
+    assert env["db"].execute("select data is null, data_tries from inbox").fetchone() == (True, 1)
+    assert env["db"].execute("select count(*) from questions").fetchone()[0] == 0
+
+
+def test_office_decisions_are_kept_and_remembered(env):
+    db = env["db"]
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Faktúra", "fa_501.pdf", invoice_pdf("501", "Drevo Test s.r.o.", "300,00")),
+                         mail(NOVAK_MAIL, "Výpis", "vypis.pdf", statement_pdf(*ROWS, end="1 110,50"))]
+    run(env, DEC)
+    pid = db.execute("select id from bank_payments where amount=-84.50").fetchone()[0]
+    db.execute("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false)")
+    db.execute("set role authenticated")
+    db.execute("select decide_payment(%s,'netreba',null,true)", (pid,))
+    db.execute("reset role")
+    assert req(env, "pf") == "prijate"
+    run(env, DEC)
+    assert pays(env)["-84.50"] == "netreba"
+    nxt = pdf_bytes(["VYPIS Z UCTU 12/2026", "Majitel uctu: Novak Stavby s.r.o., ICO: 36811274", "Obdobie: 1.12.2026 - 31.12.2026", "Pociatocny zostatok 100,00 EUR",
+                     "12.12.2026 Orange Slovensko, a.s. VS 2026120 -90,00", "Konecny zostatok 10,00 EUR"])
+    FakeIMAP.messages.append(mail(NOVAK_MAIL, "Výpis", "vypis12.pdf", nxt))
+    run(env, datetime(2027, 1, 5, 7, 0, tzinfo=TZ))
+    assert pays(env)["-90.00"] == "netreba"
+
+
+def test_manual_completion_is_respected(env):
+    db = env["db"]
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Faktúra", "fa_501.pdf", invoice_pdf("501", "Drevo Test s.r.o.", "300,00"))]
+    run(env, DEC)
+    db.execute("select set_requirement(%s,%s,'2026-11','prijate','')", (env["novak"], env["types"]["pf"]))
+    FakeIMAP.messages.append(mail(NOVAK_MAIL, "Faktúra 2", "fa_9.pdf", invoice_pdf("9", "Iná Firma s.r.o.", "11,00")))
+    run(env, DEC)
+    assert req(env, "pf") == "prijate"
+
+
+def test_edited_draft_is_left_alone_and_empty_one_is_cancelled(env):
+    db = env["db"]
+    db.execute("select ensure_period(%s,'2026-11')", (env["office"],))
+    db.execute("select prepare_reminders(%s,'2026-11',true)", (env["office"],))
+    db.execute("update reminders set body=body||' P.S.' where client_id=%s", (env["kvety"],))
+    db.execute("update requirements set status='netreba', manual=true")
+    db.execute("select refresh_drafts(%s)", (env["office"],))
+    assert dict(db.execute("select client_id, status from reminders").fetchall()) == {env["novak"]: "zrusena", env["kvety"]: "koncept"}
+
+
+def test_two_clients_with_one_address_are_told_apart_by_ico(env):
+    db = env["db"]
+    db.execute("update clients set email=%s where id=%s", (NOVAK_MAIL, env["kvety"]))
+    inv = lambda ico: pdf_bytes(["FAKTURA c. 5", "Dodavatel: X, ICO: 47125836", f"Odberatel: Y, ICO: {ico}", "Datum dodania: 10.11.2026", "Spolu 10,00 EUR"])
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Faktúra K", "faktura.pdf", inv("45903118")), mail(NOVAK_MAIL, "Faktúra N", "faktura.pdf", inv("36811274")),
+                         mail(NOVAK_MAIL, "Faktúra ?", "faktura.pdf", inv("99999999")), text_mail(NOVAK_MAIL, "Re", "Pokladňu tento mesiac nemám.")]
+    ai = FakeAI(msg={"nemám": msg_res("netreba", not_needed=["pf"])})
+    run(env, DEC, ai)
+    got = {s: (c, st) for s, c, st in db.execute("select subject, client_id, status from inbox where kind='doklad'").fetchall()}
+    assert got["Faktúra K"] == (env["kvety"], "priradene") and got["Faktúra N"] == (env["novak"], "priradene")
+    assert got["Faktúra ?"] == (None, "neznamy")
+    assert not [c for c in ai.calls if c[0] == "msg"]  # správa z spoločnej adresy: rozhodne kancelária
+    assert db.execute("select count(*) from questions where kind='sprava'").fetchone()[0] == 1
+
+
+def test_known_sender_with_document_of_other_client_asks(env):
+    pdf = pdf_bytes(["FAKTURA c. 5", "Dodavatel: X, ICO: 47125836", "Odberatel: Y, ICO: 45903118", "Datum dodania: 10.11.2026", "Spolu 10,00 EUR"])
+    FakeIMAP.messages = [mail(NOVAK_MAIL, "Faktúra", "faktura.pdf", pdf)]
+    run(env, DEC)
+    assert env["db"].execute("select status from inbox").fetchone()[0] == "na_potvrdenie"
+
+
+def test_demo_payments(env):
+    db = env["db"]
+    db.execute("delete from clients")
+    db.execute("select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000a',false)")
+    db.execute("set role authenticated")
+    db.execute("select seed_demo(%s)", (env["office"],))
+    assert db.execute("select seed_demo_payments(%s)", (env["office"],)).fetchone()[0] == 9
+    assert db.execute("select seed_demo_payments(%s)", (env["office"],)).fetchone()[0] == 0
+    db.execute("reset role")
+    assert dict(db.execute("select status, count(*) from bank_payments group by 1").fetchall()) == {"sparovane": 4, "netreba": 2, "chyba": 2, "na_kontrolu": 1}
 
 
 def test_public_logs_hold_no_personal_data(env, monkeypatch, capsys):

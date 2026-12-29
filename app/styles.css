@@ -277,3 +277,17 @@ a.sync:hover{border-color:var(--ln2)}
 .wr td:first-child{white-space:normal}
 @media(max-width:600px){.wr th,.wr td{padding:11px 8px}.wr th:first-child,.wr td:first-child{padding-left:16px}.wr th:last-child,.wr td:last-child{padding-right:16px}.wr{font-size:14px}}
 @media(max-width:600px){.wr.obd th:last-child,.wr.obd td:last-child{display:none}}
+
+/* platby z výpisu */
+.d-ciastocne{color:var(--sky);border-color:color-mix(in srgb,var(--sky) 45%,transparent);background:linear-gradient(135deg,color-mix(in srgb,var(--sky) 26%,transparent) 50%,transparent 50%)}
+.ck .m a{color:var(--sky);font-weight:600}
+.uc.pcl{grid-template-columns:minmax(0,1fr) auto;color:inherit;text-decoration:none}
+.uc.pcl .m{display:block;margin-top:2px}
+.psum{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:14px 20px;color:var(--mut);font-size:14px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 16px;padding:14px 20px;border-top:1px solid var(--ln)}
+.prow .m{font-size:13px;color:var(--mut)}
+.prow .m a{color:var(--sky)}
+.prow .pm .m{display:block;margin-top:2px}
+.prow .pm b{overflow-wrap:anywhere}
+.prow .pa{display:flex;flex-direction:column;align-items:flex-end;gap:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.prow .pwhy,.prow .px{grid-column:1/-1}

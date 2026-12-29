@@ -138,3 +138,13 @@ Deno.test("Gemini neodpovedá včas → AIBusy", async () => {
   try { await geminiModel("K", undefined, f)("s", [], []); } catch (e) { thrown = (e as Error).constructor.name; }
   eq(thrown, "AIBusy");
 });
+
+Deno.test("platby bez faktúry vidí aj rozhovor", () => {
+  const s = snap();
+  s.reqs[0].status = "ciastocne";
+  s.payments = [{ client_id: "c1", amount: -84.5, status: "chyba", text: "84,50 € z 12. 11. Orange" }, { client_id: "c1", amount: -10, status: "na_kontrolu", text: "x" }];
+  const p = systemPrompt(s);
+  ok(p.includes("prijaté faktúry (čiastočne") && p.includes("platby bez faktúry (1): odoslaná 84,50 € z 12. 11. Orange"), "platba v kontexte");
+  ok(p.includes("na kontrolu kanceláriou v časti Platby: 1"), "na kontrolu");
+  ok(fallback(s, "").includes("prijaté faktúry (čiastočne)"), "bez AI");
+});

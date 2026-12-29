@@ -56,13 +56,14 @@ def pdf(*lines):
     return T.pdf_bytes(lines)
 
 
-def invoice(sup, cust, no, day):
+def invoice(sup, cust, no, day, total="246,00"):
     return pdf(f"FAKTURA c. {no}  (VYMYSLENY DOKLAD)", f"Dodavatel: {sup[0]}, ICO: {sup[1]}", f"Odberatel: {cust[0]}, ICO: {cust[1]}",
-               f"Datum vystavenia: {day}", f"Datum dodania: {day}", "Spolu na uhradu: 246,00 EUR")
+               f"Datum vystavenia: {day}", f"Datum dodania: {day}", f"Spolu na uhradu: {total} EUR")
 
 
-def statement(cl, mon, first, last):
-    return pdf(f"VYPIS Z UCTU {mon}  (VYMYSLENY DOKLAD)", f"Majitel uctu: {cl[0]}, ICO: {cl[1]}", f"Obdobie: {first} - {last}", "Konecny zostatok 1304,00 EUR")
+def statement(cl, mon, first, last, *rows, end="1304,00"):
+    return pdf(f"VYPIS Z UCTU {mon}  (VYMYSLENY DOKLAD)", f"Majitel uctu: {cl[0]}, ICO: {cl[1]}", f"Obdobie: {first} - {last}",
+               "Pociatocny zostatok 1304,00 EUR", *rows, f"Konecny zostatok {end} EUR")
 
 
 def photo(*lines):
@@ -94,13 +95,15 @@ def mail(frm, subject, body, *atts):
 NOW = datetime(2026, 12, 29, 8, 10, tzinfo=W.TZ)
 K, A, S = ("Kvety Lipa s.r.o.", "99000001"), ("Autoservis Dub", "99000003"), ("Stavby Javor s.r.o.", "99000004")
 V = ("Test Velkoobchod s.r.o.", "99000002")
+O = ("Orange Test, a.s.", "99000005")
 KM, AM, SM = "Eva <uctaren@kvetylipa.test>", "Peter Dub <autoservisdub@gmail.com>", "Javor <info@stavbyjavor.test>"
 
 # deň → (čo sa stane, správa)
 EVENTS = {
     date(2027, 1, 4): ("Kvety: jeden mail s prijatou, vydanou faktúrou a výpisom", lambda: mail(KM, "Podklady december", "Dobrý deň, posielam všetko za december.",
         ("faktura-0117.pdf", invoice(V, K, "2026-0117", "10.12.2026")), ("vydana-55.pdf", invoice(K, S, "55", "12.12.2026")),
-        ("vypis-12.pdf", statement(K, "12/2026", "1.12.2026", "31.12.2026")))),
+        ("vypis-12.pdf", statement(K, "12/2026", "1.12.2026", "31.12.2026",
+            "11.12.2026 Test Velkoobchod s.r.o. VS 20260117 -246,00", "14.12.2026 Stavby Javor s.r.o. VS 55 +246,00", "31.12.2026 Poplatok za vedenie uctu -5,00", end="1299,00")))),
     date(2027, 1, 5): ("Autoservis: fotka pokladničného bloku bez popisu", lambda: mail(AM, "", "", ("IMG_2041.jpg",
         photo("VYMYSLENY OBCHOD, a.s.", "POKLADNICNY DOKLAD", "eKasa  18.12.2026 14:22", "Motorovy olej 5W-30", "SPOLU  42,90 EUR", "Hotovost")))),
     date(2027, 1, 7): ("Stavby: prijatá faktúra z neznámej adresy majstra", lambda: mail("Jozef <majster.jozef@gmail.com>", "faktura za material", "posielam",
@@ -112,7 +115,10 @@ EVENTS = {
     date(2027, 1, 13): ("Stavby: otázka na kanceláriu", lambda: mail(SM, "Re: Podklady za december 2026",
         "Dobrý deň, dá sa DPH za december zaplatiť na splátky? Ďakujem, Javor")),
     date(2027, 1, 14): ("Autoservis: výpis aj prijatá faktúra", lambda: mail(AM, "Re: Podklady za december 2026", "Posielam.",
-        ("vypis_12_2026.pdf", statement(A, "12/2026", "1.12.2026", "31.12.2026")), ("faktura_olej.pdf", invoice(V, A, "2026-0142", "18.12.2026")))),
+        ("vypis_12_2026.pdf", statement(A, "12/2026", "1.12.2026", "31.12.2026",
+            "18.12.2026 Test Velkoobchod s.r.o. VS 20260142 -246,00", "20.12.2026 Orange Test, a.s. VS 777001 -84,50", end="973,50")), ("faktura_olej.pdf", invoice(V, A, "2026-0142", "18.12.2026")))),
+    date(2027, 1, 20): ("Autoservis: faktúra k platbe, na ktorú sa LessChase pýtal", lambda: mail(AM, "Re: Podklady za december 2026", "Posielam.",
+        ("orange.pdf", invoice(O, A, "777001", "15.12.2026", "84,50")))),
     date(2027, 1, 18): ("Stavby: omylom výpis za november", lambda: mail(SM, "vypis", "Posielam výpis.",
         ("vypis.pdf", statement(S, "11/2026", "1.11.2026", "30.11.2026")))),
 }
@@ -164,7 +170,7 @@ def run(tmp, aimodel):
     T.FakeIMAP.messages, T.FakeSMTP.sent = [], []
     storage = W.LocalStorage(tmp)
     seen_q = set()
-    sent_by_day, early = {}, []
+    sent_by_day, early, asked = {}, [], []
     d = NOW.date()
     while d <= date(2027, 1, 29):
         ev = EVENTS.get(d)
@@ -180,6 +186,8 @@ def run(tmp, aimodel):
                 body = m.get_content()
                 what = " ".join(x for x in body.splitlines() if x.startswith("–"))
                 print(f"{d:%d.%m.} {hh}:10 MAIL → {m['To']}: {m['Subject']} | {what[:330]}")
+                if "Orange Test" in body and not str(m["Subject"]).startswith("LessChase:"):
+                    asked.append((m["To"], d, "84,50 €" in body))
                 if not str(m["Subject"]).startswith("LessChase:"):
                     sent_by_day.setdefault(m["To"], []).append(f"{d:%d.%m.}")
                     if aimodel and "autoservis" in m["To"] and d < date(2027, 1, 14) and "bankový výpis" in body:
@@ -210,14 +218,16 @@ def run(tmp, aimodel):
 
     # ---------- čo malo vyjsť ----------
     D, J = "2026-12", "2027-01"
-    exp = {(K[0], D, "pf"): "prijate", (K[0], D, "vf"): "prijate", (K[0], D, "bv"): "prijate", (K[0], J, "pf"): "prijate", (K[0], J, "bv"): "chyba",
-           (A[0], D, "pf"): "prijate", (A[0], D, "bv"): "prijate", (S[0], D, "bv"): "chyba", (S[0], D, "vf"): "chyba", (S[0], D, "pf"): "prijate"}
+    exp = {(K[0], D, "pf"): "prijate", (K[0], D, "vf"): "prijate", (K[0], D, "bv"): "prijate", (K[0], J, "pf"): "ciastocne", (K[0], J, "bv"): "chyba",
+           (A[0], D, "pf"): "prijate", (A[0], D, "bv"): "prijate", (S[0], D, "bv"): "chyba", (S[0], D, "vf"): "chyba", (S[0], D, "pf"): "ciastocne"}
     if aimodel:
         exp.update({(A[0], D, "vf"): "netreba", (A[0], D, "pk"): "prijate"})
     bad = [f"{k}: čakal som {v}, je {state.get(k)}" for k, v in exp.items() if state.get(k) != v]
     s_rem = sent_by_day.get("info@stavbyjavor.test", [])
     if len(s_rem) != 4:
         bad.append(f"Stavby mali dostať 4 urgencie za december, dostali {len(s_rem)}")
+    if not asked or not all(t == "autoservisdub@gmail.com" and date(2027, 1, 14) <= d < date(2027, 1, 20) and ok for t, d, ok in asked):
+        bad.append(f"Autoservis mal medzi 14. a 20. januárom dostať urgenciu o faktúru k platbe 84,50 €: {asked}")
     if early:
         bad.append(f"Autoservis bol urgovaný o výpis pred 14. dňom napriek pravidlu: {early}")
     if aimodel and db.execute("select array_agg(remind_from_day) from client_doc_types where remind_from_day is not null").fetchone()[0] != [14]:

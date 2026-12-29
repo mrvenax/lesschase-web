@@ -2,7 +2,7 @@
 (() => {
 const uid = () => crypto.randomUUID();
 const now = () => new Date().toISOString();
-const T = { offices: [], members: [], doc_types: [], clients: [], client_doc_types: [], requirements: [], inbox: [], attachments: [], reminders: [], events: [], mailbox: [], questions: [], chat_messages: [], handbook: [] };
+const T = { offices: [], members: [], doc_types: [], clients: [], client_doc_types: [], requirements: [], inbox: [], attachments: [], reminders: [], events: [], mailbox: [], questions: [], chat_messages: [], handbook: [], bank_payments: [] };
 const files = {};
 let user = null; const listeners = [];
 const match = (r, f) => Object.entries(f || {}).every(([k, v]) => Array.isArray(v) ? v.includes(r[k]) : v === null ? r[k] == null : r[k] === v);
@@ -56,6 +56,16 @@ const RPC = {
   T.attachments.push({ id: uid(), office_id: p_office, inbox_id: i1.id, filename: 'vypis_11.pdf', mime: 'application/pdf', size: 84000, storage_path: `${p_office}/email/${i1.id}/vypis.pdf`, created_at: now() },
    { id: uid(), office_id: p_office, inbox_id: i2.id, filename: 'foto.jpg', mime: 'image/jpeg', size: 240000, storage_path: `${p_office}/email/${i2.id}/foto.jpg`, created_at: now() });
   T.offices.find(o => o.id === p_office).is_demo = true; return 4; },
+ seed_demo_payments({ p_office }) { const c = T.clients.find(x => x.name.startsWith('Novák')), ty = k => T.doc_types.find(d => d.office_id === p_office && d.key === k).id;
+  const per = T.requirements.find(r => r.client_id === c.id).period, doc = (k, subject, data) => { const m = { id: uid(), office_id: p_office, ...DEF.inbox(), subject, status: 'priradene', client_id: c.id, doc_type_id: ty(k), period: per, processed: true, data }; T.inbox.push(m); return m.id; };
+  const st = doc('bv', 'Výpis z účtu', { vypis: { precitany: true, overeny: true, pohyby: 5 } });
+  const d1 = doc('pf', 'Faktúra 20260418', { suma: '412.80', cislo: '20260418', dodavatel: 'AutoDiely Centrum s.r.o.' }), d2 = doc('pf', 'Doklad za palivo', { suma: '58.90', cislo: '', dodavatel: 'Čerpacia stanica' });
+  [[2, -412.8, 'AutoDiely Centrum s.r.o.', '20260418', 'sparovane', d1, 'Sedí suma a variabilný symbol, účet alebo názov.'], [4, -84.5, 'Orange Slovensko, a.s.', '2026117', 'chyba', null, ''], [12, 1860, 'Taxi Senec s.r.o.', '26045', 'chyba', null, ''],
+   [19, -58.9, 'Slovnaft, a.s.', '', 'na_kontrolu', d2, 'Suma sedí, variabilný symbol alebo názov nie.'], [27, -7, 'Poplatok za vedenie účtu', '', 'netreba', null, 'Bankový poplatok alebo úrok.']]
+   .forEach(([d, amount, party, vs, status, doc_id, reason]) => T.bank_payments.push({ id: uid(), office_id: p_office, client_id: c.id, period: per, inbox_id: st, day: `${per}-${String(d).padStart(2, '0')}`, amount, currency: 'EUR', party, iban: '', vs, note: '', status, doc_id, reason, decided_by: 'robot', remember: false }));
+  upsertReq(p_office, c.id, ty('pf'), per, { status: 'ciastocne' }); return 5; },
+ decide_payment({ p_id, p_status, p_doc, p_remember }) { const b = T.bank_payments.find(x => x.id === p_id); Object.assign(b, { status: p_status === 'robot' ? 'na_kontrolu' : p_status, doc_id: p_status === 'sparovane' ? p_doc : null, remember: p_remember, decided_by: 'clovek', reason: 'Rozhodla kancelária.' }); },
+ undo_inbox({ p_id }) { Object.assign(T.inbox.find(x => x.id === p_id), { status: 'na_potvrdenie', return_reason: '' }); },
  set_mailbox_password({ p_office }) { T.mailbox.find(m => m.office_id === p_office).has_password = true; },
  answer_question({ p_id, p_choice }) { const q = T.questions.find(x => x.id === p_id), o = q.options[p_choice];
   if (o.action === 'confirm') RPC.confirm_inbox({ p_id: q.inbox_id, p_client: o.client_id, p_doc_type: o.doc_type_id, p_period: o.period });

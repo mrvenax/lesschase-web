@@ -31,6 +31,8 @@ DOC_SCHEMA = {
         "supplier_ico": {"type": "string"},
         "customer_name": {"type": "string"},
         "customer_ico": {"type": "string"},
+        "supplier_iban": {"type": "string", "description": "účet dodávateľa, na ktorý sa má faktúra zaplatiť"},
+        "variable_symbol": {"type": "string"},
         "number": {"type": "string"},
         "issue_date": {"type": "string"},
         "delivery_date": {"type": "string"},
@@ -41,7 +43,7 @@ DOC_SCHEMA = {
         "period_sure": {"type": "boolean", "description": "true, len ak mesiac jasne vyplýva z dátumu alebo obdobia uvedeného na doklade"},
     },
     "required": ["doc_type", "doc_type_sure", "summary", "supplier_name", "supplier_ico", "customer_name",
-                 "customer_ico", "number", "issue_date", "delivery_date", "due_date", "total", "vat", "period", "period_sure"],
+                 "customer_ico", "supplier_iban", "variable_symbol", "number", "issue_date", "delivery_date", "due_date", "total", "vat", "period", "period_sure"],
     "additionalProperties": False,
 }
 
@@ -60,6 +62,39 @@ MSG_SCHEMA = {
     "additionalProperties": False,
 }
 
+
+STATEMENT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "account_iban": {"type": "string"},
+        "from": {"type": "string", "description": "YYYY-MM-DD, začiatok obdobia výpisu"},
+        "to": {"type": "string", "description": "YYYY-MM-DD, koniec obdobia výpisu"},
+        "opening_balance": {"type": "string", "description": "počiatočný zostatok so znamienkom, napr. 1000,00"},
+        "closing_balance": {"type": "string", "description": "konečný zostatok so znamienkom"},
+        "transactions": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+                "date": {"type": "string", "description": "YYYY-MM-DD, deň zaúčtovania"},
+                "amount": {"type": "string", "description": "suma so znamienkom: odchádzajúca platba je záporná, napr. -84,50"},
+                "currency": {"type": "string"},
+                "counterparty": {"type": "string", "description": "názov príjemcu alebo platiteľa, pri platbe kartou obchodník"},
+                "iban": {"type": "string", "description": "účet protistrany"},
+                "vs": {"type": "string", "description": "variabilný symbol"},
+                "note": {"type": "string", "description": "krátky popis alebo typ pohybu"},
+            },
+            "required": ["date", "amount", "currency", "counterparty", "iban", "vs", "note"],
+            "additionalProperties": False,
+        }},
+    },
+    "required": ["account_iban", "from", "to", "opening_balance", "closing_balance", "transactions"],
+    "additionalProperties": False,
+}
+
+STATEMENT_PROMPT = (
+    "Prečítaj priložený výpis z bankového účtu. Vypíš všetky pohyby v poradí, ako sú na výpise, žiadny nevynechaj ani nespájaj, vrátane poplatkov. "
+    "Sumy opíš presne so znamienkom z pohľadu majiteľa účtu. Medzisúčty, obraty a zostatky nie sú pohyby. "
+    "Čo na výpise nie je, nechaj prázdne, nič si nedomýšľaj."
+)
 
 RULE_SCHEMA = {
     "type": "object",
@@ -96,7 +131,7 @@ def doc_prompt(types, handbook) -> str:
     return (
         "Si LessChase, AI zamestnanec slovenskej účtovnej kancelárie. Prečítaj priložený doklad a vyplň údaje. "
         f"Typ podkladu vyber z: {kinds}; ak nesedí žiadny, napíš 'iny'. "
-        "IČO píš bez medzier (8 číslic). Dátumy ako D. M. RRRR. Sumy s menou, napr. 1 284,60 €. "
+        "IČO píš bez medzier (8 číslic). Dátumy ako D. M. RRRR. Sumy s menou, napr. 1 284,60 €; total je konečná suma na úhradu s DPH. "
         "Obdobie je mesiac, za ktorý doklad patrí do účtovníctva (pri faktúre dátum dodania, pri výpise obdobie výpisu). "
         "Čo na doklade nie je, nechaj prázdne. summary = jedna krátka veta po slovensky." + handbook_text(handbook)
     )
@@ -186,6 +221,13 @@ class GeminiAI:
                  {"text": doc_prompt(types, list(handbook))}]
         return self._call(parts, DOC_SCHEMA)
 
+    def read_statement(self, data: bytes, mime: str, filename: str) -> dict | None:
+        if filename.lower().endswith(".pdf"):
+            mime = "application/pdf"
+        if mime not in DOC_MIMES:
+            return None
+        return self._call([{"inline_data": {"mime_type": mime, "data": base64.b64encode(data).decode()}}, {"text": STATEMENT_PROMPT}], STATEMENT_SCHEMA)
+
     def read_message(self, text, subject, client_name, missing, types, today, handbook=()) -> dict | None:
         return self._call([{"text": msg_prompt(text, subject, client_name, missing, types, today, list(handbook))}], MSG_SCHEMA)
 
@@ -202,11 +244,11 @@ class ClaudeAI:
         self.client = anthropic.Anthropic(api_key=key)
         self.model = model or "claude-haiku-5-5"
 
-    def _call(self, content, schema):
+    def _call(self, content, schema, max_tokens=4000):
         import anthropic
         try:
             resp = self.client.messages.create(
-                model=self.model, max_tokens=4000, messages=[{"role": "user", "content": content}],
+                model=self.model, max_tokens=max_tokens, messages=[{"role": "user", "content": content}],
                 output_config={"effort": "low", "format": {"type": "json_schema", "schema": schema}},
             )
         except (anthropic.RateLimitError, anthropic.APIConnectionError, anthropic.InternalServerError) as e:
@@ -216,15 +258,22 @@ class ClaudeAI:
         text = next((b.text for b in resp.content if b.type == "text"), "")
         return json.loads(text) if text else None
 
-    def read_document(self, data, mime, filename, types, handbook=()):
+    @staticmethod
+    def _file_block(data, mime, filename):
         b64 = base64.b64encode(data).decode()
         if mime == "application/pdf" or filename.lower().endswith(".pdf"):
-            block = {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": b64}}
-        elif mime in ("image/jpeg", "image/png", "image/webp", "image/gif"):
-            block = {"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64}}
-        else:
-            return None
-        return self._call([block, {"type": "text", "text": doc_prompt(types, list(handbook))}], DOC_SCHEMA)
+            return {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": b64}}
+        if mime in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+            return {"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64}}
+        return None
+
+    def read_document(self, data, mime, filename, types, handbook=()):
+        block = self._file_block(data, mime, filename)
+        return self._call([block, {"type": "text", "text": doc_prompt(types, list(handbook))}], DOC_SCHEMA) if block else None
+
+    def read_statement(self, data, mime, filename):
+        block = self._file_block(data, mime, filename)
+        return self._call([block, {"type": "text", "text": STATEMENT_PROMPT}], STATEMENT_SCHEMA, 20000) if block else None
 
     def read_message(self, text, subject, client_name, missing, types, today, handbook=()):
         return self._call([{"type": "text", "text": msg_prompt(text, subject, client_name, missing, types, today, list(handbook))}], MSG_SCHEMA)

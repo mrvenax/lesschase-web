@@ -33,6 +33,7 @@ const T = {
  trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
  trend:'<path d="M4 19V5M4 19h16"/><path d="m8 14 4-4 3 3 5-6"/>',
  chat:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z"/>',
+ bank:'<path d="M3 10 12 4l9 6"/><path d="M4 20h16M6 10v7M10 10v7M14 10v7M18 10v7"/>',
  book:'<path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M8 16h10"/>'
 };
 const ic = (n, s) => `<svg width="${s || 18}" height="${s || 18}" ${s ? `style="width:${s}px;height:${s}px"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${T[n] || ''}</svg>`;
@@ -96,21 +97,28 @@ function supaDB() {
 let DB;
 
 /* ---------- stav ---------- */
-const S = { user: null, me: null, oid: null, o: null, period: defPeriod(), dt: [], cl: [], cdt: [], rq: [], ib: [], at: [], rm: [], mb: null,
+const S = { user: null, me: null, oid: null, o: null, period: defPeriod(), dt: [], cl: [], cdt: [], rq: [], ib: [], at: [], rm: [], mb: null, pay: [], pl: [], psel: null, pall: false,
  qs: [], chat: [], hb: [], wr: null, typing: false, ibf: 'cakaju', sel: null, file: {}, cf: 'all', cq: '', usel: null, uchk: {}, needPw: false, busy: false };
 const dtById = id => S.dt.find(d => d.id === id);
 const clById = id => S.cl.find(c => c.id === id);
 const reqsOf = c => S.rq.filter(r => r.client_id === c.id);
 const counted = rs => rs.filter(r => r.status !== 'netreba');
 const pct = c => { const r = counted(reqsOf(c)); return r.length ? Math.round(100 * r.filter(x => x.status === 'prijate').length / r.length) : 100; };
-const cStat = c => { const r = reqsOf(c); if (!r.length) return 'nic'; if (r.some(x => x.status === 'vratene')) return 'vratene'; if (r.some(x => x.status === 'chyba')) return 'chyba'; return 'hotovo'; };
-const CS = { hotovo: ['Kompletné', 't-ok'], chyba: ['Chýba podklad', 't-mut'], vratene: ['Vrátené na opravu', 't-bad'], nic: ['Toto obdobie nič', 't-mut'] };
-const RS = { prijate: ['Prijaté', 'd-prijate', 't-ok'], chyba: ['Chýba', 'd-chyba', 't-mut'], vratene: ['Vrátené', 'd-vratene', 't-bad'], netreba: ['Netreba', 'd-netreba', 't-mut'] };
+const cStat = c => { const r = reqsOf(c); if (!r.length) return 'nic'; if (r.some(x => x.status === 'vratene')) return 'vratene'; if (r.some(x => x.status === 'chyba')) return 'chyba'; if (r.some(x => x.status === 'ciastocne')) return 'ciastocne'; return 'hotovo'; };
+const CS = { hotovo: ['Kompletné', 't-ok'], chyba: ['Chýba podklad', 't-mut'], ciastocne: ['Čiastočne', 't-rev'], vratene: ['Vrátené na opravu', 't-bad'], nic: ['Toto obdobie nič', 't-mut'] };
+const RS = { prijate: ['Prijaté', 'd-prijate', 't-ok'], ciastocne: ['Čiastočne', 'd-ciastocne', 't-rev'], chyba: ['Chýba', 'd-chyba', 't-mut'], vratene: ['Vrátené', 'd-vratene', 't-bad'], netreba: ['Netreba', 'd-netreba', 't-mut'] };
 const IS = { na_potvrdenie: ['Na potvrdenie', 't-rev'], neznamy: ['Neznámy odosielateľ', 't-vio'], priradene: ['Priradené automaticky', 't-ok'], potvrdene: ['Potvrdené', 't-ok'], vratene: ['Vrátené klientovi', 't-bad'], ignorovane: ['Nie je doklad', 't-mut'] };
 const tag = a => `<span class="tag ${a[1]}">${esc(a[0])}</span>`;
 const pending = () => S.ib.filter(m => !m.processed || m.status === 'na_potvrdenie' || m.status === 'neznamy');
-const missingOf = c => reqsOf(c).filter(r => r.status === 'chyba' || r.status === 'vratene');
+const missingOf = c => reqsOf(c).filter(r => r.status === 'chyba' || r.status === 'ciastocne' || r.status === 'vratene');
 const docName = r => (dtById(r.doc_type_id) || {}).label || 'podklad';
+const missName = r => docName(r).toLowerCase() + (r.status === 'ciastocne' ? ' (čiastočne)' : '');
+/* platby z výpisu: S.pay = nevyriešené všetkých klientov v období, S.pl = všetky platby otvoreného klienta */
+const payOf = (cid, k) => S.pay.filter(b => b.client_id === cid && (!k || (k === 'pf') === (b.amount < 0)));
+const payCheck = () => S.pay.filter(b => b.status === 'na_kontrolu');
+const amt = (a, cur) => Math.abs(a).toLocaleString('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (cur && cur !== 'EUR' ? cur : '€');
+const platieb = n => `${n} ${n === 1 ? 'platba' : n >= 2 && n <= 4 ? 'platby' : 'platieb'}`;
+const stmts = cid => S.ib.filter(m => (!cid || m.client_id === cid) && m.period === S.period && ['priradene', 'potvrdene'].includes(m.status) && (dtById(m.doc_type_id) || {}).key === 'bv');
 const attOf = m => S.at.filter(a => a.inbox_id === m.id);
 const activeCl = () => S.cl.filter(c => c.active);
 const drafts = () => S.rm.filter(r => r.status === 'koncept');
@@ -144,6 +152,12 @@ async function loadAll() {
 async function loadPeriod() {
  if (S.cl.length) await DB.rpc('ensure_period', { p_office: S.oid, p_period: S.period });
  [S.rq, S.wr] = await Promise.all([DB.q('requirements', { office_id: S.oid, period: S.period }), DB.rpc('work_report', { p_office: S.oid }).catch(e => { console.warn(e); return null; })]);
+ await loadPay();
+}
+async function loadPay() {
+ const f = { office_id: S.oid, period: S.period };
+ S.pay = await DB.q('bank_payments', { ...f, status: ['chyba', 'na_kontrolu'] }, { order: 'day', limit: 1000 }).catch(() => []);
+ S.pl = S.psel ? await DB.q('bank_payments', { ...f, client_id: S.psel }, { order: 'day', limit: 1000 }).catch(() => []) : [];
 }
 async function refresh() {
  if (!S.oid || document.hidden || layer.innerHTML || S.busy) return;
@@ -184,7 +198,7 @@ function configMissing() {
 }
 
 /* ---------- hlavná kostra ---------- */
-const NAV = [['lesschase', 'LessChase', 'chat', () => S.qs.length], ['prehlad', 'Prehľad', 'home'], ['dorucene', 'Doručené', 'inbox', () => pending().length], ['klienti', 'Klienti', 'users'], ['urgencie', 'Urgencie', 'send', () => drafts().length], ['vysledky', 'Výsledky', 'trend'], ['nastavenia', 'Nastavenia', 'cog']];
+const NAV = [['lesschase', 'LessChase', 'chat', () => S.qs.length], ['prehlad', 'Prehľad', 'home'], ['dorucene', 'Doručené', 'inbox', () => pending().length], ['platby', 'Platby', 'bank', () => payCheck().length], ['klienti', 'Klienti', 'users'], ['urgencie', 'Urgencie', 'send', () => drafts().length], ['vysledky', 'Výsledky', 'trend'], ['nastavenia', 'Nastavenia', 'cog']];
 let route = 'lesschase', sub = '';
 function shell() {
  $('#root').innerHTML = `<div class="app"><aside class="side" id="side"></aside><div class="main">
@@ -205,7 +219,7 @@ function side() {
  $('#dl').textContent = `termín ${d.getDate()}. ${d.getMonth() + 1}.` + (n >= 0 && n <= 20 ? ` · ${n === 0 ? 'dnes' : 'o ' + dny(n)}` : '');
  const nm = (S.me && S.me.full_name) || S.user.email; $('#ava').textContent = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0].toUpperCase()).join('') || 'LC'; $('#ava').title = nm;
 }
-const V = { lesschase: vLessChase, prehlad: vPrehlad, dorucene: vDorucene, klienti: vKlienti, urgencie: vUrgencie, vysledky: vVysledky, nastavenia: vNastavenia };
+const V = { lesschase: vLessChase, prehlad: vPrehlad, dorucene: vDorucene, platby: vPlatby, klienti: vKlienti, urgencie: vUrgencie, vysledky: vVysledky, nastavenia: vNastavenia };
 function render(keep) {
  const h = decodeURIComponent((location.hash || '').slice(1)); const [r, s] = h.split('/');
  const changed = r !== route; route = V[r] ? r : 'lesschase'; sub = s || '';
@@ -282,7 +296,7 @@ function vPrehlad() {
  </div>
  <div class="g two">
   <section class="panel"><div class="ph"><h2>Najviac chýba</h2><a class="btn sm" href="#klienti">Všetci klienti</a></div>
-   ${top.map(c => `<button class="row" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="client" data-id="${c.id}"><div style="flex:1"><div class="nm">${esc(c.name)}<small>Chýba: ${esc(missingOf(c).map(r => docName(r).toLowerCase()).join(', '))}</small></div></div><div class="mini"><div class="bar"><i data-w="${pct(c)}"></i></div><small>${pct(c)} %</small></div></button>`).join('') || `<div class="empty"><h2>Všetko je kompletné</h2><p>Za ${esc(pLabel(S.period))} nič nechýba.</p></div>`}
+   ${top.map(c => `<button class="row" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="client" data-id="${c.id}"><div style="flex:1"><div class="nm">${esc(c.name)}<small>Chýba: ${esc(missingOf(c).map(missName).join(', '))}</small></div></div><div class="mini"><div class="bar"><i data-w="${pct(c)}"></i></div><small>${pct(c)} %</small></div></button>`).join('') || `<div class="empty"><h2>Všetko je kompletné</h2><p>Za ${esc(pLabel(S.period))} nič nechýba.</p></div>`}
   </section>
   <section class="panel"><div class="ph"><h2>Urgencie</h2><a class="btn sm" href="#urgencie">Otvoriť</a></div>
    ${urgSummary()}
@@ -351,7 +365,7 @@ function ibDetail(m) {
    <div class="acts" style="margin-top:4px">
    ${m.status === 'ignorovane' ? `<button class="btn" type="button" data-a="ib-restore" data-id="${m.id}">${ic('undo')}Obnoviť</button>`
     : done ? `<button class="btn pri" type="submit">${ic('check')}${m.status === 'priradene' ? 'Potvrdiť' : 'Uložiť zmenu'}</button><button class="btn" type="button" data-a="ib-undo" data-id="${m.id}">${ic('undo')}Vrátiť späť</button>`
-    : `<button class="btn pri" type="submit">${ic('check')}Potvrdiť a odškrtnúť</button><button class="btn" type="button" data-a="ib-return" data-id="${m.id}">${ic('x')}Vrátiť klientovi</button><button class="btn" type="button" data-a="ib-ignore" data-id="${m.id}">Nie je doklad</button>`}
+    : `<button class="btn pri" type="submit">${ic('check')}Potvrdiť a zaradiť</button><button class="btn" type="button" data-a="ib-return" data-id="${m.id}">${ic('x')}Vrátiť klientovi</button><button class="btn" type="button" data-a="ib-ignore" data-id="${m.id}">Nie je doklad</button>`}
    </div></form>
  </section>`;
 }
@@ -368,8 +382,44 @@ async function loadPreview(a) {
  } catch (e) { pv.innerHTML = `<div class="none">Súbor sa nepodarilo načítať. ${esc(e.message)}</div>`; }
 }
 
+/* ---------- Platby ---------- */
+const PS = { chyba: ['Chýba faktúra', 't-bad'], na_kontrolu: ['Na kontrolu', 't-rev'], sparovane: ['Faktúra je', 't-ok'], netreba: ['Netreba', 't-mut'] };
+const docLabel = m => { const d = m.data || {}; return [(dtById(m.doc_type_id) || {}).short, d.cislo && 'č. ' + d.cislo, d.dodavatel || d.odberatel || (attOf(m)[0] || {}).filename || m.subject, d.suma && amt(+d.suma)].filter(Boolean).join(' · '); };
+async function openPay(cid, per) { if (per) S.period = per; S.psel = cid; await run(loadPeriod); if (location.hash !== '#platby/' + cid) location.hash = '#platby/' + cid; else render(); }
+function vPlatby() {
+ const ids = [...new Set([...stmts().map(m => m.client_id), ...S.pay.map(b => b.client_id)])];
+ const n = (id, st) => S.pay.filter(b => b.client_id === id && b.status === st).length;
+ const list = ids.map(clById).filter(Boolean).sort((a, b) => n(b.id, 'na_kontrolu') - n(a.id, 'na_kontrolu') || n(b.id, 'chyba') - n(a.id, 'chyba') || a.name.localeCompare(b.name, 'sk'));
+ const want = [sub, S.psel].find(id => list.some(c => c.id === id)) || (list[0] || {}).id || null;
+ if (want !== S.psel) { S.psel = want; S.pl = null; afterFns.push(async () => { await loadPay(); if (route === 'platby') render(true); }); }
+ const head = `<div class="hd"><div><h1>Platby</h1><p>LessChase porovnáva platby z bankového výpisu s doručenými faktúrami. Čo nemá faktúru, vypíše klientovi v urgencii.</p></div></div>`;
+ if (!list.length) return head + `<section class="panel empty"><h2>Za ${esc(pLabel(S.period))} zatiaľ nemám výpis</h2><p>Keď od klienta príde bankový výpis (PDF, XML alebo CSV), ukážem tu platby, ku ktorým chýba faktúra.</p></section>`;
+ const c = clById(S.psel), all = S.pl || [], open = all.filter(b => b.status === 'na_kontrolu' || b.status === 'chyba'), shown = S.pall ? all : open;
+ const cnt = k => all.filter(b => b.status === k).length, st = stmts(c.id).map(m => (m.data || {}).vypis);
+ const warn = st.some(v => !v) ? 'Výpis sa ešte číta. Výsledok uvidíte po najbližšej kontrole.' : st.some(v => !v.precitany) ? 'Výpis sa nepodarilo prečítať, tieto platby nemusia byť všetky. Pomôže výpis v PDF z internetbankingu alebo export XML či CSV.' : st.some(v => !v.overeny) ? 'Vo výpise nesedia zostatky, niektorá platba môže chýbať. LessChase preto faktúry sám neoznačí za kompletné.' : '';
+ return head + `<div class="ug">
+  <section class="panel" style="overflow:hidden"><div class="ph"><h2>Klienti s výpisom</h2><span>${list.length}</span></div>
+   ${list.map(x => { const a = n(x.id, 'chyba'), b = n(x.id, 'na_kontrolu'); return `<a class="uc pcl ${x.id === c.id ? 'on' : ''}" href="#platby/${x.id}"><span><b>${esc(x.name)}</b><span class="m">${a || b ? [a && `chýba faktúra: ${a}`, b && `na kontrolu: ${b}`].filter(Boolean).join(' · ') : 'nič nechýba'}</span></span>${a || b ? '' : `<span style="color:var(--ok)">${ic('check', 18)}</span>`}</a>`; }).join('')}</section>
+  <section class="panel" style="overflow:hidden"><div class="ph"><h2>${esc(c.name)}</h2><button class="btn sm" data-a="client" data-id="${c.id}">Podklady klienta</button></div>
+   ${S.pl ? `<div class="psum"><span>${all.length ? `Spolu ${platieb(all.length)}. Faktúru má ${cnt('sparovane')}, nepotrebuje ju ${cnt('netreba')}, chýba pri ${cnt('chyba')}, na kontrolu ${cnt('na_kontrolu')}.` : 'Z výpisu nemám žiadne platby.'}</span>
+    <div class="seg" role="radiogroup" aria-label="Ktoré platby"><button role="radio" aria-checked="${!S.pall}" class="${S.pall ? '' : 'on'}" data-a="pall" data-id="">Treba vyriešiť · ${open.length}</button><button role="radio" aria-checked="${S.pall}" class="${S.pall ? 'on' : ''}" data-a="pall" data-id="1">Všetky · ${all.length}</button></div></div>
+   ${warn ? `<div class="err-box" style="margin:0 20px 14px">${esc(warn)}</div>` : ''}
+   ${shown.map(payRow).join('') || (warn ? '' : '<div class="empty"><h2>Nič netreba riešiť</h2><p>Každá platba má faktúru alebo ju nepotrebuje.</p></div>')}
+   ${cnt('chyba') && c.email ? `<div class="acts" style="padding:0 20px 20px;margin-top:16px"><button class="btn pri" data-a="remind-now" data-id="${c.id}">${ic('send')}Pripraviť urgenciu</button></div>` : ''}` : '<div class="empty"><span class="spin"></span></div>'}
+  </section></div>`;
+}
+function payRow(b) {
+ const d = b.doc_id && S.ib.find(m => m.id === b.doc_id), t = b.status, bt = (a, l, cls = '') => `<button class="btn sm ${cls}" data-a="${a}" data-id="${b.id}">${l}</button>`;
+ return `<div class="prow"><div class="pm"><b>${esc(b.party || b.note || 'Bez názvu')}</b><span class="m">${fD(new Date(b.day + 'T00:00'))}${b.vs ? ' · VS ' + esc(b.vs) : ''} · ${b.amount < 0 ? 'odišla z účtu' : 'prišla na účet'}</span></div>
+  <div class="pa"><b>${b.amount < 0 ? '−' : '+'}${amt(b.amount, b.currency)}</b>${tag(PS[t])}</div>
+  ${b.reason || d ? `<div class="m pwhy">${esc(b.reason)}${d ? ` <a href="#dorucene" data-a="open-ib" data-id="${d.id}">${esc(docLabel(d))}</a>` : ''}</div>` : ''}
+  <div class="flt px">${t === 'na_kontrolu' ? (d ? bt('pay-yes', 'Áno, patrí k nej', 'pri') : '') + bt('pay-doc', d ? 'Iná faktúra' : 'Faktúru máme') + bt('pay-no', 'Faktúru netreba') + bt('pay-miss', 'Faktúra chýba')
+   : t === 'chyba' ? bt('pay-doc', 'Faktúru máme') + bt('pay-no', 'Faktúru netreba') : bt('pay-back', 'Zmeniť')}</div></div>`;
+}
+const decide = (id, st, doc, rem) => run(async () => { await DB.rpc('decide_payment', { p_id: id, p_status: st, p_doc: doc || null, p_remember: !!rem }); closeLayer(); await loadAll(); render(true); }, 'Uložené');
+
 /* ---------- Klienti ---------- */
-const CF = { all: ['Všetci', c => c.active], chyba: ['Chýba podklad', c => c.active && cStat(c) === 'chyba'], vratene: ['Vrátené', c => c.active && cStat(c) === 'vratene'], hotovo: ['Kompletné', c => c.active && cStat(c) === 'hotovo'], neaktivni: ['Neaktívni', c => !c.active] };
+const CF = { all: ['Všetci', c => c.active], chyba: ['Chýba podklad', c => c.active && ['chyba', 'ciastocne'].includes(cStat(c))], vratene: ['Vrátené', c => c.active && cStat(c) === 'vratene'], hotovo: ['Kompletné', c => c.active && cStat(c) === 'hotovo'], neaktivni: ['Neaktívni', c => !c.active] };
 function vKlienti() {
  if (CF[sub]) S.cf = sub;
  const q = S.cq.trim().toLowerCase();
@@ -397,7 +447,7 @@ async function clientDrawer(id) {
  <p style="color:var(--mut);margin:6px 0 18px">${esc([c.contact_name, c.email, c.phone].filter(Boolean).join(' · ') || 'Bez kontaktu')}<br>${esc([c.ico && 'IČO ' + c.ico, c.dic && 'DIČ ' + c.dic, c.ic_dph && 'IČ DPH ' + c.ic_dph].filter(Boolean).join(' · '))}${c.vat_mode !== 'nie' ? ` · platiteľ DPH ${c.vat_mode === 'mesacne' ? 'mesačne' : 'štvrťročne'}` : ''}</p>
  ${rs.length ? `<div class="panel pad" style="margin-bottom:16px"><div class="flt" style="justify-content:space-between"><h3>Hotovo ${pct(c)} %</h3>${tag(CS[cStat(c)])}</div><div class="bar" style="margin-top:12px"><i data-w="${pct(c)}"></i></div></div>` : ''}
  <h3>Podklady za ${esc(pLabel(S.period))}</h3>
- ${rs.length ? rs.slice().sort((a, b) => (dtById(a.doc_type_id) || {}).position - (dtById(b.doc_type_id) || {}).position).map(r => `<div class="ck"><span class="dt ${RS[r.status][1]}">${r.status === 'prijate' ? ic('check', 14) : r.status === 'vratene' ? ic('x', 14) : esc((dtById(r.doc_type_id) || {}).short)}</span><div><b>${esc(docName(r))}</b><div class="m">${r.status === 'vratene' ? 'Vrátené: ' + esc(r.return_reason) : r.status === 'prijate' ? 'Prijaté ' + fDT(r.received_at) : r.status === 'netreba' ? 'Tento mesiac netreba' : 'Zatiaľ neprišlo' + (remindDay(c.id, r.doc_type_id) ? ` · neurgovať pred ${remindDay(c.id, r.doc_type_id)}. dňom` : '')}</div></div>
+ ${rs.length ? rs.slice().sort((a, b) => (dtById(a.doc_type_id) || {}).position - (dtById(b.doc_type_id) || {}).position).map(r => `<div class="ck"><span class="dt ${RS[r.status][1]}">${r.status === 'prijate' ? ic('check', 14) : r.status === 'vratene' ? ic('x', 14) : esc((dtById(r.doc_type_id) || {}).short)}</span><div><b>${esc(docName(r))}</b><div class="m">${r.status === 'vratene' ? 'Vrátené: ' + esc(r.return_reason) : r.status === 'prijate' ? 'Prijaté ' + fDT(r.received_at) : r.status === 'netreba' ? 'Tento mesiac netreba' : r.status === 'ciastocne' ? 'Niečo už prišlo, úplnosť ešte nie je potvrdená' : 'Zatiaľ neprišlo' + (remindDay(c.id, r.doc_type_id) ? ` · neurgovať pred ${remindDay(c.id, r.doc_type_id)}. dňom` : '')}</div>${payLine(c, r)}</div>
   <div class="seg" role="radiogroup" aria-label="Stav: ${esc(docName(r))}">${['prijate', 'chyba', 'netreba', 'vratene'].map(s => `<button class="${r.status === s ? 'on' : ''}" role="radio" aria-checked="${r.status === s}" data-a="req" data-id="${r.id}" data-s="${s}">${RS[s][0]}</button>`).join('')}</div></div>`).join('')
   : `<p style="color:var(--mut)">${c.active ? (c.frequency === 'stvrtrocne' && !/-(03|06|09|12)$/.test(S.period) ? 'Klient odovzdáva podklady štvrťročne, za tento mesiac nič.' : 'Klient nemá nastavené žiadne podklady. Doplňte ich cez Upraviť.') : 'Klient je neaktívny.'}</p>`}
  <div class="acts">${missingOf(c).length && c.email ? `<button class="btn pri" data-a="remind-now" data-id="${c.id}">${ic('send')}Pripraviť urgenciu</button>` : ''}<button class="btn" data-a="client-edit" data-id="${c.id}">${ic('edit')}Upraviť</button></div>
@@ -412,6 +462,13 @@ async function clientDrawer(id) {
   const ev = await DB.q('events', { client_id: c.id }, { order: 'created_at', desc: true, limit: 40 });
   const h = $('#hist'); if (h) h.innerHTML = ev.map(e => `<div class="te">${esc(e.text)}<small>${fDT(e.created_at)}${e.period ? ' · ' + pLabel(e.period) : ''}</small></div>`).join('') || '<p style="color:var(--mut)">Zatiaľ bez záznamov.</p>';
  } catch (e) { const h = $('#hist'); if (h) h.textContent = e.message; }
+}
+function payLine(c, r) {
+ const k = (dtById(r.doc_type_id) || {}).key; if (k !== 'pf' && k !== 'vf' || !['chyba', 'ciastocne'].includes(r.status)) return '';
+ const ps = payOf(c.id, k), miss = ps.filter(b => b.status === 'chyba').length, chk = ps.length - miss;
+ if (ps.length) return `<div class="m"><a href="#platby/${c.id}">${[miss && `Chýba faktúra: ${platieb(miss)}`, chk && `na kontrolu: ${platieb(chk)}`].filter(Boolean).join(' · ')}</a></div>`;
+ if (r.status !== 'ciastocne') return '';
+ return `<div class="m">${stmts(c.id).length ? 'Výpis sa nedal celý overiť. Keď sú faktúry všetky, označte Prijaté.' : 'Čakám na bankový výpis, podľa neho zistím, či sú faktúry všetky. Ak ich máte všetky, označte Prijaté.'}</div>`;
 }
 const remindDay = (cid, tid) => (S.cdt.find(x => x.client_id === cid && x.doc_type_id === tid) || {}).remind_from_day || null;
 function clientForm(c) {
@@ -681,8 +738,7 @@ document.addEventListener('click', async e => {
   case 'ib-ignore': await run(async () => { await DB.upd('inbox', { id }, { status: 'ignorovane', processed: true }); await re(); }, 'Označené, že nejde o doklad'); break;
   case 'ib-restore': await run(async () => { await DB.upd('inbox', { id }, { status: 'na_potvrdenie' }); await re(); }, 'Obnovené'); break;
   case 'ib-undo': await run(async () => { const m = S.ib.find(x => x.id === id);
-   if (m.client_id && m.doc_type_id && m.period) await DB.rpc('set_requirement', { p_client: m.client_id, p_doc_type: m.doc_type_id, p_period: m.period, p_status: 'chyba', p_reason: '' });
-   await DB.upd('inbox', { id }, { status: 'na_potvrdenie', return_reason: '' }); S.ibf = 'cakaju'; await re(); }, 'Vrátené späť, podklad je znova označený ako chýbajúci'); break;
+   await DB.rpc('undo_inbox', { p_id: m.id }); S.ibf = 'cakaju'; await re(); }, 'Doklad čaká znova na potvrdenie'); break;
   case 'ib-return': { const f = g.closest('form'), fd = new FormData(f);
    if (!fd.get('client') || !fd.get('type')) { toast('Najprv vyberte klienta a podklad.', true); break; }
    openLayer(`<form class="modal" role="dialog" aria-modal="true" aria-label="Vrátiť klientovi" data-form="ret" data-id="${id}" data-c="${esc(fd.get('client'))}" data-t="${esc(fd.get('type'))}" data-p="${esc(fd.get('period'))}"><h2>Vrátiť klientovi na opravu</h2><p style="color:var(--mut)">Dôvod sa objaví v najbližšej urgencii, napríklad „výpis končí 27. 11., chýbajú posledné dni mesiaca“.</p><label class="f">Dôvod<textarea class="in" name="reason" required autofocus style="min-height:90px"></textarea></label><div class="acts"><button class="btn pri" type="submit">Vrátiť</button><button class="btn" type="button" data-close>Zrušiť</button></div></form>`, true); break; }
@@ -693,6 +749,16 @@ document.addEventListener('click', async e => {
   case 'client-del': { const c = clById(id);
    openLayer(`<div class="modal" role="dialog" aria-modal="true" aria-label="Odstrániť klienta"><h2>Odstrániť klienta ${esc(c.name)}?</h2><p style="color:var(--mut)">Zmažú sa aj jeho podklady, história a urgencie. Doklady v Doručených zostanú bez priradenia. Ak s klientom len prestávate spolupracovať, stačí ho označiť ako neaktívneho.</p><div class="acts"><button class="btn bad" data-a="client-del2" data-id="${c.id}">${ic('trash')}Odstrániť natrvalo</button><button class="btn" data-close>Zrušiť</button></div></div>`, true); break; }
   case 'client-del2': await run(async () => { await DB.del('clients', { id }); closeLayer(); await re(); }, 'Klient odstránený'); break;
+  case 'pall': S.pall = !!id; render(true); break;
+  case 'pay-yes': { const b = S.pl.find(x => x.id === id); await decide(id, 'sparovane', b.doc_id); break; }
+  case 'pay-miss': await decide(id, 'chyba'); break;
+  case 'pay-back': await decide(id, 'robot'); break;
+  case 'pay-no2': await decide(id, 'netreba', null, g.dataset.r === '1'); break;
+  case 'pay-no': { const b = S.pl.find(x => x.id === id);
+   openLayer(`<div class="modal" role="dialog" aria-modal="true" aria-label="Faktúru netreba"><h2>Faktúru netreba</h2><p style="color:var(--mut)">${esc(b.party || b.note || 'Platba')}, ${amt(b.amount, b.currency)}. Má to platiť aj pri ďalších platbách ${b.amount < 0 ? 'tomuto príjemcovi' : 'od tohto platiteľa'}?</p><div class="acts"><button class="btn pri" data-a="pay-no2" data-id="${id}" data-r="0">Len táto platba</button>${b.party || b.iban ? `<button class="btn" data-a="pay-no2" data-id="${id}" data-r="1">Platí vždy</button>` : ''}<button class="btn" data-close>Zrušiť</button></div></div>`, true); break; }
+  case 'pay-doc': { const b = S.pl.find(x => x.id === id), used = new Set(S.pl.filter(x => x.status === 'sparovane').map(x => x.doc_id)), ks = b.amount < 0 ? ['pf', 'pk'] : ['vf'];
+   const ds = S.ib.filter(m => m.client_id === b.client_id && !used.has(m.id) && ['priradene', 'potvrdene'].includes(m.status) && ks.includes((dtById(m.doc_type_id) || {}).key)).slice(0, 60);
+   openLayer(`<form class="modal" role="dialog" aria-modal="true" aria-label="Faktúru máme" data-form="paydoc" data-id="${id}"><h2>Ktorá faktúra patrí k platbe?</h2><p style="color:var(--mut)">${esc(b.party || b.note || 'Platba')}, ${amt(b.amount, b.currency)}</p><label class="f">Faktúra<select class="in" name="doc"><option value="">Máme ju inak, napríklad na papieri</option>${ds.map(m => `<option value="${m.id}" ${m.id === b.doc_id ? 'selected' : ''}>${esc(docLabel(m))}</option>`).join('')}</select></label><div class="acts"><button class="btn pri" type="submit">Uložiť</button><button class="btn" type="button" data-close>Zrušiť</button></div></form>`, true); break; }
   case 'req': { const r = S.rq.find(x => x.id === id), s = g.dataset.s;
    if (s === 'vratene') { openLayer(`<form class="modal" role="dialog" aria-modal="true" aria-label="Dôvod vrátenia" data-form="reqret" data-id="${id}"><h2>Prečo vraciate ${esc(docName(r).toLowerCase())}?</h2><label class="f">Dôvod<textarea class="in" name="reason" required autofocus style="min-height:90px"></textarea></label><div class="acts"><button class="btn pri" type="submit">Uložiť</button><button class="btn" type="button" data-a="client" data-id="${r.client_id}">Späť</button></div></form>`, true); break; }
    await run(async () => { await DB.rpc('set_requirement', { p_client: r.client_id, p_doc_type: r.doc_type_id, p_period: S.period, p_status: s, p_reason: '' }); await loadPeriod(); render(true); clientDrawer(r.client_id); }); break; }
@@ -703,9 +769,10 @@ document.addEventListener('click', async e => {
   case 'sugg': { const t = $('textarea[name="m"]'); if (t) { t.value = g.dataset.v; t.focus(); } break; }
   case 'q-ans': { const q = S.qs.find(x => x.id === id), i = +g.dataset.i, o = q && q.options[i]; if (!o) break;
    if (o.action === 'open' && q.inbox_id) { S.sel = q.inbox_id; S.ibf = 'vsetko'; location.hash = '#dorucene/vsetko'; render(); break; }
+   if (o.action === 'payments') { await openPay(o.client_id, o.period); break; }
    await run(async () => { await DB.rpc('answer_question', { p_id: id, p_choice: i, p_note: '' }); await re(); }, { confirm: 'Zaradené. Ďakujem, nabudúce to už budem vedieť.', ignore: 'Označené, že nejde o doklad' }[o.action] || 'Ďakujem'); break; }
   case 'hb-del': await run(async () => { await DB.del('handbook', { id }); await re(); }, 'Pravidlo odstránené'); break;
-  case 'demo': await run(async () => { if (!S.cl.length) await DB.rpc('seed_demo', { p_office: S.oid }); S.period = defPeriod(); await loadAll(); render(); }, 'Ukážkové údaje nahrané'); break;
+  case 'demo': await run(async () => { if (!S.cl.length) { await DB.rpc('seed_demo', { p_office: S.oid }); await DB.rpc('seed_demo_payments', { p_office: S.oid }); } S.period = pShift(pOf(new Date()), -1); await loadAll(); render(); }, 'Ukážkové údaje nahrané'); break;
   case 'demo-del': await run(async () => { await DB.del('inbox', { office_id: S.oid }); await DB.del('clients', { office_id: S.oid }); await DB.upd('offices', { id: S.oid }, { is_demo: false }); await re(); }, 'Ukážka odstránená'); break;
   case 'mode': await run(async () => { S.o = (await DB.upd('offices', { id: S.oid }, { reminder_mode: id }))[0]; render(true); }, { vypnute: 'Urgencie vypnuté', schvalit: 'Každú urgenciu schválite pred odoslaním', automaticky: 'Urgencie budú odchádzať automaticky' }[id]); break;
   case 'prep-now': await run(async () => { const n = await DB.rpc('prepare_reminders', { p_office: S.oid, p_period: S.period, p_now: true }); await re(); return n; }, n => n ? `Pripravené urgencie: ${n}` : 'Nikomu netreba pripravovať novú urgenciu'); break;
@@ -758,14 +825,15 @@ document.addEventListener('submit', async e => {
    case 'assign': await run(async () => { const m = S.ib.find(x => x.id === f.dataset.id), c = fd.get('client'), t = fd.get('type'), p = fd.get('period');
      if (!c || !t) throw new Error('Vyberte klienta aj podklad.');
      if (['potvrdene', 'priradene', 'vratene'].includes(m.status) && m.client_id && m.doc_type_id && m.period && (m.client_id !== c || m.doc_type_id !== t || m.period !== p))
-      await DB.rpc('set_requirement', { p_client: m.client_id, p_doc_type: m.doc_type_id, p_period: m.period, p_status: 'chyba', p_reason: '' });
+      await DB.rpc('undo_inbox', { p_id: m.id });
      await DB.rpc('confirm_inbox', { p_id: m.id, p_client: c, p_doc_type: t, p_period: p });
      await loadAll(); const nx = pending()[0]; if (S.ibf === 'cakaju' && nx) S.sel = nx.id; render(true);
-     return `${(dtById(t) || {}).label} odškrtnuté pri klientovi ${(clById(c) || {}).name}`; }, x => x); break;
+     return `${(dtById(t) || {}).label} zaradené pri klientovi ${(clById(c) || {}).name}`; }, x => x); break;
    case 'ret': await run(async () => { const r = fd.get('reason').trim(); if (!r) throw new Error('Napíšte dôvod.');
      await DB.rpc('return_inbox', { p_id: f.dataset.id, p_client: f.dataset.c, p_doc_type: f.dataset.t, p_period: f.dataset.p, p_reason: r }); closeLayer(); await loadAll(); render(true); }, 'Vrátené. Dôvod pôjde v najbližšej urgencii.'); break;
    case 'reqret': await run(async () => { const r = S.rq.find(x => x.id === f.dataset.id), why = fd.get('reason').trim(); if (!why) throw new Error('Napíšte dôvod.');
      await DB.rpc('set_requirement', { p_client: r.client_id, p_doc_type: r.doc_type_id, p_period: S.period, p_status: 'vratene', p_reason: why }); await loadPeriod(); render(true); clientDrawer(r.client_id); }, 'Uložené'); break;
+   case 'paydoc': await decide(f.dataset.id, 'sparovane', fd.get('doc')); break;
    case 'client': await run(async () => { const c = await saveClient(f); closeLayer(); await loadAll(); render(true); clientDrawer(c.id); }, 'Klient uložený'); break;
    case 'upload': await run(async () => { const n = await doUpload(f); closeLayer(); await loadAll(); render(true); return n; }, n => `Nahrané súbory: ${n}`); break;
    case 'rem': await run(async () => { await saveRemForm(); await DB.upd('reminders', { id: f.dataset.id }, { status: 'schvalena', approved_at: new Date().toISOString(), error: '' }); await loadAll(); render(true); }, 'Schválené. Odíde do 15 minút.'); break;

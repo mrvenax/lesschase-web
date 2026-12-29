@@ -3,6 +3,7 @@
 export type DocType = { id: string; key: string; label: string };
 export type Client = { id: string; name: string; email: string; ico: string; reminders_paused_until: string | null };
 export type Req = { client_id: string; doc_type_id: string; status: string; return_reason: string };
+export type Payment = { client_id: string; amount: number; status: string; text: string };
 export type Office = { id: string; name: string; reminder_mode: string; deadline_day: number };
 export type Question = { id: string; text: string; created_at: string };
 export type ChatMsg = { role: "user" | "assistant"; content: string };
@@ -11,6 +12,7 @@ export type Snapshot = {
   types: DocType[]; clients: Client[]; reqs: Req[]; questions: Question[];
   handbook: string[]; history: ChatMsg[]; events: { text: string; created_at: string; client_id: string | null }[];
   drafts: number;
+  payments?: Payment[]; // platby z výpisu, ku ktorým nemáme istú faktúru
 };
 export interface Db {
   setRequirement(clientId: string, docTypeId: string, period: string, status: string): Promise<void>;
@@ -98,11 +100,15 @@ export function systemPrompt(s: Snapshot): string {
   for (const c of s.clients) {
     const rs = s.reqs.filter((r) => r.client_id === c.id);
     if (!rs.length) continue;
-    const miss = rs.filter((r) => r.status === "chyba" || r.status === "vratene");
+    const miss = rs.filter((r) => ["chyba", "ciastocne", "vratene"].includes(r.status));
     if (!miss.length) { complete++; continue; }
-    const items = miss.map((r) => (typeById.get(r.doc_type_id)?.label || "?").toLowerCase() + (r.status === "vratene" ? ` (vrátené: ${r.return_reason})` : ""));
+    const items = miss.map((r) => (typeById.get(r.doc_type_id)?.label || "?").toLowerCase() + (r.status === "vratene" ? ` (vrátené: ${r.return_reason})` : r.status === "ciastocne" ? " (čiastočne, úplnosť ešte nie je potvrdená)" : ""));
     const pause = c.reminders_paused_until && c.reminders_paused_until >= s.today ? `; urgencie pozastavené do ${sk(c.reminders_paused_until)}` : "";
-    lines.push(`- ${c.name}: chýba ${items.join(", ")}${pause}`);
+    const pays = (s.payments || []).filter((p) => p.client_id === c.id);
+    const noInv = pays.filter((p) => p.status === "chyba"), check = pays.length - noInv.length;
+    const detail = (noInv.length ? `; platby bez faktúry (${noInv.length}): ${noInv.slice(0, 8).map((p) => `${p.amount < 0 ? "odoslaná" : "prijatá"} ${p.text}`).join(" | ")}${noInv.length > 8 ? " a ďalšie" : ""}` : "") +
+      (check ? `; platby na kontrolu kanceláriou v časti Platby: ${check}` : "");
+    lines.push(`- ${c.name}: chýba ${items.join(", ")}${detail}${pause}`);
   }
   const withReq = s.clients.filter((c) => s.reqs.some((r) => r.client_id === c.id)).length;
   const mode = { vypnute: "vypnuté", schvalit: "správca schvaľuje každú urgenciu", automaticky: "LessChase posiela urgencie sám" }[s.office.reminder_mode] || s.office.reminder_mode;
@@ -110,6 +116,7 @@ export function systemPrompt(s: Snapshot): string {
   return [
     `Si LessChase, AI zamestnanec účtovnej kancelárie ${s.office.name}. Staráš sa o zber podkladov od klientov: sleduješ, čo prišlo a čo chýba, urguješ klientov a pýtaš sa správcu, keď si nie si istý.`,
     `Hovoríš s používateľom ${s.userName}. Odpovedaj po slovensky, stručne a vecne ako skúsený kolega. Žiadne frázy. Konkrétne mená, počty a dátumy.`,
+    "Prijaté a vydané faktúry sú úplné, až keď má každá platba z bankového výpisu faktúru. Kým výpis nemáš, úplnosť nepoznáš a povedz to.",
     "Keď ťa požiada o zmenu, použi nástroj a potom povedz, čo si urobil. Keď ti vysvetľuje postup alebo výnimku, ulož ju nástrojom zapamataj_si.",
     "Nevymýšľaj si údaje, ktoré nižšie nie sú. Ak niečo nevieš alebo to neumožňujú nástroje, povedz to otvorene.",
     `Dnes je ${sk(s.today)}. Aktuálne obdobie: ${pLabel(s.period)} (kľúč ${s.period}). Termín podkladov: ${s.office.deadline_day}. deň nasledujúceho mesiaca.`,
@@ -205,9 +212,9 @@ export async function chat(s: Snapshot, db: Db, model: Model, message: string): 
 // Odpoveď bez AI (kľúč ešte nie je nastavený alebo je AI preťažená).
 export function fallback(s: Snapshot, why: string): string {
   const typeById = new Map(s.types.map((t) => [t.id, t]));
-  const miss = s.clients.map((c) => ({ c, m: s.reqs.filter((r) => r.client_id === c.id && (r.status === "chyba" || r.status === "vratene")) }))
+  const miss = s.clients.map((c) => ({ c, m: s.reqs.filter((r) => r.client_id === c.id && ["chyba", "ciastocne", "vratene"].includes(r.status)) }))
     .filter((x) => x.m.length);
-  const top = miss.slice(0, 8).map((x) => `- ${x.c.name}: ${x.m.map((r) => (typeById.get(r.doc_type_id)?.label || "?").toLowerCase()).join(", ")}`);
+  const top = miss.slice(0, 8).map((x) => `- ${x.c.name}: ${x.m.map((r) => (typeById.get(r.doc_type_id)?.label || "?").toLowerCase() + (r.status === "ciastocne" ? " (čiastočne)" : "")).join(", ")}`);
   return `${why}\n\nZa ${pLabel(s.period)} chýbajú podklady ${miss.length} klientom.` + (top.length ? "\n" + top.join("\n") : "") +
     (s.questions.length ? `\n\nNa vaše rozhodnutie čaká ${s.questions.length} ${s.questions.length === 1 ? "otázka" : "otázok"}.` : "");
 }
