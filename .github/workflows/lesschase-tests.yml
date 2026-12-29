@@ -34,8 +34,22 @@ jobs:
           sudo apt-get install -y -qq faketime postgresql-16 >/dev/null
       - name: Celý mesiac bez AI
         run: python worker/sim_month.py
+  mesiac-s-ai:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      TZ: Europe/Bratislava
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r worker/requirements.txt pytest reportlab pillow
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq faketime postgresql-16 >/dev/null
       - name: Celý mesiac so skutočnou AI
-        continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           LESSCHASE_AI_PROVIDER: ${{ vars.LESSCHASE_AI_PROVIDER }}

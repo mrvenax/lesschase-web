@@ -530,6 +530,16 @@ class Worker:
                         if vf:
                             res.doc_type_id = vf.id
                     break
+        # smer faktúry určuje IČO, nie AI: tá nevie, z pohľadu ktorého klienta sa na doklad pozerá
+        client = next((c for c in clients if c.id == res.client_id), None)
+        by_key = {x.key: x for x in types}
+        cur = next((x for x in types if x.id == res.doc_type_id), None)
+        if client and client.ico and cur and cur.key in ("pf", "vf"):
+            ci, sup, cust = (re.sub(r"\D", "", v or "") for v in (client.ico, ai.get("supplier_ico"), ai.get("customer_ico")))
+            right = "vf" if ci == sup != cust else "pf" if ci == cust != sup else None
+            if right in by_key:
+                res.doc_type_id = by_key[right].id
+                t = by_key[right]
         p = (ai.get("period") or "").strip()
         if re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", p) and p != res.period:
             res.period = p

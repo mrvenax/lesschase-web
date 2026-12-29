@@ -452,3 +452,13 @@ def test_document_waiting_for_confirmation_is_not_chased(env):
     db.execute("select prepare_reminders(%s,%s,true)", (env["office"], period))
     body = db.execute("select body from reminders where client_id=%s", (env["novak"],)).fetchone()[0]
     assert "prijaté faktúry" not in body and "bankový výpis" in body
+
+
+def test_invoice_direction_follows_ico_not_ai(env):
+    class AI(FakeAI):
+        def read_document(self, *a, **k):
+            return {"doc_type": "pf", "doc_type_sure": True, "summary": "Faktúra", "supplier_ico": "36811274", "customer_ico": "99000004", "period": "2026-11"}
+    pdf = pdf_bytes(["FAKTURA 55", "Dodavatel ICO: 36811274", "Odberatel ICO: 99000004", "Datum dodania: 20.11.2026"])
+    FakeIMAP.messages = [mail("uctovnictvo@novakstavby.sk", "Doklad", "faktura.pdf", pdf)]
+    run(env, datetime(2026, 12, 7, 8, 0, tzinfo=TZ), ai=AI())
+    assert env["db"].execute("select d.key from inbox i join doc_types d on d.id=i.doc_type_id").fetchone()[0] == "vf"

@@ -181,7 +181,11 @@ def run(tmp, aimodel):
                 if not str(m["Subject"]).startswith("LessChase:"):
                     sent_by_day.setdefault(m["To"], []).append(f"{d:%d.%m.}")
         for q in db.execute("select id, text, options from questions order by created_at").fetchall():
-            if q[0] not in seen_q:
+            if q[0] in seen_q:  # účtovníčka odpovie na druhý deň
+                if q[2][0]["action"] == "confirm" and db.execute("select status from questions where id=%s", (q[0],)).fetchone()[0] == "otvorena":
+                    db.execute("select public.answer_question(%s,0)", (q[0],))
+                    print(f"{d:%d.%m.} účtovníčka potvrdila: {q[1][:70]}…")
+            else:
                 seen_q.add(q[0])
                 print("     ? ", q[1], [o["label"] for o in q[2]])
         d += timedelta(days=1)
@@ -203,9 +207,9 @@ def run(tmp, aimodel):
     # ---------- čo malo vyjsť ----------
     D, J = "2026-12", "2027-01"
     exp = {(K[0], D, "pf"): "prijate", (K[0], D, "vf"): "prijate", (K[0], D, "bv"): "prijate", (K[0], J, "pf"): "prijate", (K[0], J, "bv"): "chyba",
-           (A[0], D, "pf"): "prijate", (A[0], D, "bv"): "prijate", (S[0], D, "bv"): "chyba", (S[0], D, "vf"): "chyba"}
+           (A[0], D, "pf"): "prijate", (A[0], D, "bv"): "prijate", (S[0], D, "bv"): "chyba", (S[0], D, "vf"): "chyba", (S[0], D, "pf"): "prijate"}
     if aimodel:
-        exp.update({(A[0], D, "vf"): "netreba", (A[0], D, "pk"): "prijate", (S[0], D, "pf"): "prijate"})
+        exp.update({(A[0], D, "vf"): "netreba", (A[0], D, "pk"): "prijate"})
     bad = [f"{k}: čakal som {v}, je {state.get(k)}" for k, v in exp.items() if state.get(k) != v]
     s_rem = sent_by_day.get("info@stavbyjavor.test", [])
     if len(s_rem) != 4:
