@@ -699,6 +699,31 @@ def test_demo_payments(env):
     assert dict(db.execute("select status, count(*) from bank_payments group by 1").fetchall()) == {"sparovane": 4, "netreba": 2, "chyba": 2, "na_kontrolu": 1}
 
 
+def test_public_logs_hold_no_personal_data(env, monkeypatch, capsys):
+    """Záznamy behu na GitHube sú verejné: ani pri chybe v nich nesmie byť klient, kancelária, adresa, predmet či názov súboru."""
+    FakeIMAP.messages = [mail("Peter Novák <uctovnictvo@novakstavby.sk>", "Výpis november", "vypis-novak.pdf", pdf_bytes(["Vypis z uctu", "30.11.2026"])),
+                         mail("niekto@firma.sk", "Tajný predmet", "poskodene.pdf", b"%PDF-nic" * 10)]
+
+    class BrokenAI:
+        provider, model = "gemini", "x"
+
+        def read_document(self, *a):
+            raise RuntimeError("Gemini 400: Novák uctovnictvo@novakstavby.sk")
+
+    run(env, datetime(2026, 12, 7, 7, 30, tzinfo=TZ), BrokenAI())
+    run(env, datetime(2026, 12, 10, 8, 5, tzinfo=TZ))
+
+    def broken(self, o):
+        self.q("insert into public.clients(office_id, name, upload_token) select office_id, 'Novák Stavby', upload_token from public.clients limit 1")
+    monkeypatch.setattr(W.Worker, "fetch_mail", broken)
+    monkeypatch.setattr(W.Worker, "reminders", lambda self, o: (_ for _ in ()).throw(ValueError("Margaréta vypis-novak.pdf")))
+    run(env, datetime(2026, 12, 11, 8, 5, tzinfo=TZ))
+    out = "".join(capsys.readouterr())
+    assert "odoslaná urgencia" in out and "UniqueViolation 23505" in out and "RuntimeError 400" in out and "lesschase_worker.py:" in out
+    for secret in ("Nov", "Margar", "@", "Účtovn", "ajný", "ýpis nov", ".pdf"):
+        assert secret not in out, out
+
+
 def test_work_report_counts_real_records(env):
     """Výsledky: zaradené doklady sa počítajú z toho, čo robot naozaj urobil, oprava kancelárie sa neráta ako úspora."""
     db, office = env["db"], env["office"]

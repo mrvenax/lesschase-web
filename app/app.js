@@ -116,7 +116,7 @@ const missName = r => docName(r).toLowerCase() + (r.status === 'ciastocne' ? ' (
 /* platby z výpisu: S.pay = nevyriešené všetkých klientov v období, S.pl = všetky platby otvoreného klienta */
 const payOf = (cid, k) => S.pay.filter(b => b.client_id === cid && (!k || (k === 'pf') === (b.amount < 0)));
 const payCheck = () => S.pay.filter(b => b.status === 'na_kontrolu');
-const eur = (a, cur) => Math.abs(a).toLocaleString('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (cur && cur !== 'EUR' ? cur : '€');
+const amt = (a, cur) => Math.abs(a).toLocaleString('sk-SK', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (cur && cur !== 'EUR' ? cur : '€');
 const platieb = n => `${n} ${n === 1 ? 'platba' : n >= 2 && n <= 4 ? 'platby' : 'platieb'}`;
 const stmts = cid => S.ib.filter(m => (!cid || m.client_id === cid) && m.period === S.period && ['priradene', 'potvrdene'].includes(m.status) && (dtById(m.doc_type_id) || {}).key === 'bv');
 const attOf = m => S.at.filter(a => a.inbox_id === m.id);
@@ -384,7 +384,7 @@ async function loadPreview(a) {
 
 /* ---------- Platby ---------- */
 const PS = { chyba: ['Chýba faktúra', 't-bad'], na_kontrolu: ['Na kontrolu', 't-rev'], sparovane: ['Faktúra je', 't-ok'], netreba: ['Netreba', 't-mut'] };
-const docLabel = m => { const d = m.data || {}; return [(dtById(m.doc_type_id) || {}).short, d.cislo && 'č. ' + d.cislo, d.dodavatel || d.odberatel || (attOf(m)[0] || {}).filename || m.subject, d.suma && eur(+d.suma)].filter(Boolean).join(' · '); };
+const docLabel = m => { const d = m.data || {}; return [(dtById(m.doc_type_id) || {}).short, d.cislo && 'č. ' + d.cislo, d.dodavatel || d.odberatel || (attOf(m)[0] || {}).filename || m.subject, d.suma && amt(+d.suma)].filter(Boolean).join(' · '); };
 async function openPay(cid, per) { if (per) S.period = per; S.psel = cid; await run(loadPeriod); if (location.hash !== '#platby/' + cid) location.hash = '#platby/' + cid; else render(); }
 function vPlatby() {
  const ids = [...new Set([...stmts().map(m => m.client_id), ...S.pay.map(b => b.client_id)])];
@@ -411,7 +411,7 @@ function vPlatby() {
 function payRow(b) {
  const d = b.doc_id && S.ib.find(m => m.id === b.doc_id), t = b.status, bt = (a, l, cls = '') => `<button class="btn sm ${cls}" data-a="${a}" data-id="${b.id}">${l}</button>`;
  return `<div class="prow"><div class="pm"><b>${esc(b.party || b.note || 'Bez názvu')}</b><span class="m">${fD(new Date(b.day + 'T00:00'))}${b.vs ? ' · VS ' + esc(b.vs) : ''} · ${b.amount < 0 ? 'odišla z účtu' : 'prišla na účet'}</span></div>
-  <div class="pa"><b>${b.amount < 0 ? '−' : '+'}${eur(b.amount, b.currency)}</b>${tag(PS[t])}</div>
+  <div class="pa"><b>${b.amount < 0 ? '−' : '+'}${amt(b.amount, b.currency)}</b>${tag(PS[t])}</div>
   ${b.reason || d ? `<div class="m pr">${esc(b.reason)}${d ? ` <a href="#dorucene" data-a="open-ib" data-id="${d.id}">${esc(docLabel(d))}</a>` : ''}</div>` : ''}
   <div class="flt px">${t === 'na_kontrolu' ? (d ? bt('pay-yes', 'Áno, patrí k nej', 'pri') : '') + bt('pay-doc', d ? 'Iná faktúra' : 'Faktúru máme') + bt('pay-no', 'Faktúru netreba') + bt('pay-miss', 'Faktúra chýba')
    : t === 'chyba' ? bt('pay-doc', 'Faktúru máme') + bt('pay-no', 'Faktúru netreba') : bt('pay-back', 'Zmeniť')}</div></div>`;
@@ -755,10 +755,10 @@ document.addEventListener('click', async e => {
   case 'pay-back': await decide(id, 'robot'); break;
   case 'pay-no2': await decide(id, 'netreba', null, g.dataset.r === '1'); break;
   case 'pay-no': { const b = S.pl.find(x => x.id === id);
-   openLayer(`<div class="modal" role="dialog" aria-modal="true" aria-label="Faktúru netreba"><h2>Faktúru netreba</h2><p style="color:var(--mut)">${esc(b.party || b.note || 'Platba')}, ${eur(b.amount, b.currency)}. Má to platiť aj pri ďalších platbách ${b.amount < 0 ? 'tomuto príjemcovi' : 'od tohto platiteľa'}?</p><div class="acts"><button class="btn pri" data-a="pay-no2" data-id="${id}" data-r="0">Len táto platba</button>${b.party || b.iban ? `<button class="btn" data-a="pay-no2" data-id="${id}" data-r="1">Platí vždy</button>` : ''}<button class="btn" data-close>Zrušiť</button></div></div>`, true); break; }
+   openLayer(`<div class="modal" role="dialog" aria-modal="true" aria-label="Faktúru netreba"><h2>Faktúru netreba</h2><p style="color:var(--mut)">${esc(b.party || b.note || 'Platba')}, ${amt(b.amount, b.currency)}. Má to platiť aj pri ďalších platbách ${b.amount < 0 ? 'tomuto príjemcovi' : 'od tohto platiteľa'}?</p><div class="acts"><button class="btn pri" data-a="pay-no2" data-id="${id}" data-r="0">Len táto platba</button>${b.party || b.iban ? `<button class="btn" data-a="pay-no2" data-id="${id}" data-r="1">Platí vždy</button>` : ''}<button class="btn" data-close>Zrušiť</button></div></div>`, true); break; }
   case 'pay-doc': { const b = S.pl.find(x => x.id === id), used = new Set(S.pl.filter(x => x.status === 'sparovane').map(x => x.doc_id)), ks = b.amount < 0 ? ['pf', 'pk'] : ['vf'];
    const ds = S.ib.filter(m => m.client_id === b.client_id && !used.has(m.id) && ['priradene', 'potvrdene'].includes(m.status) && ks.includes((dtById(m.doc_type_id) || {}).key)).slice(0, 60);
-   openLayer(`<form class="modal" role="dialog" aria-modal="true" aria-label="Faktúru máme" data-form="paydoc" data-id="${id}"><h2>Ktorá faktúra patrí k platbe?</h2><p style="color:var(--mut)">${esc(b.party || b.note || 'Platba')}, ${eur(b.amount, b.currency)}</p><label class="f">Faktúra<select class="in" name="doc"><option value="">Máme ju inak, napríklad na papieri</option>${ds.map(m => `<option value="${m.id}" ${m.id === b.doc_id ? 'selected' : ''}>${esc(docLabel(m))}</option>`).join('')}</select></label><div class="acts"><button class="btn pri" type="submit">Uložiť</button><button class="btn" type="button" data-close>Zrušiť</button></div></form>`, true); break; }
+   openLayer(`<form class="modal" role="dialog" aria-modal="true" aria-label="Faktúru máme" data-form="paydoc" data-id="${id}"><h2>Ktorá faktúra patrí k platbe?</h2><p style="color:var(--mut)">${esc(b.party || b.note || 'Platba')}, ${amt(b.amount, b.currency)}</p><label class="f">Faktúra<select class="in" name="doc"><option value="">Máme ju inak, napríklad na papieri</option>${ds.map(m => `<option value="${m.id}" ${m.id === b.doc_id ? 'selected' : ''}>${esc(docLabel(m))}</option>`).join('')}</select></label><div class="acts"><button class="btn pri" type="submit">Uložiť</button><button class="btn" type="button" data-close>Zrušiť</button></div></form>`, true); break; }
   case 'req': { const r = S.rq.find(x => x.id === id), s = g.dataset.s;
    if (s === 'vratene') { openLayer(`<form class="modal" role="dialog" aria-modal="true" aria-label="Dôvod vrátenia" data-form="reqret" data-id="${id}"><h2>Prečo vraciate ${esc(docName(r).toLowerCase())}?</h2><label class="f">Dôvod<textarea class="in" name="reason" required autofocus style="min-height:90px"></textarea></label><div class="acts"><button class="btn pri" type="submit">Uložiť</button><button class="btn" type="button" data-a="client" data-id="${r.client_id}">Späť</button></div></form>`, true); break; }
    await run(async () => { await DB.rpc('set_requirement', { p_client: r.client_id, p_doc_type: r.doc_type_id, p_period: S.period, p_status: s, p_reason: '' }); await loadPeriod(); render(true); clientDrawer(r.client_id); }); break; }
@@ -772,7 +772,7 @@ document.addEventListener('click', async e => {
    if (o.action === 'payments') { await openPay(o.client_id, o.period); break; }
    await run(async () => { await DB.rpc('answer_question', { p_id: id, p_choice: i, p_note: '' }); await re(); }, { confirm: 'Zaradené. Ďakujem, nabudúce to už budem vedieť.', ignore: 'Označené, že nejde o doklad' }[o.action] || 'Ďakujem'); break; }
   case 'hb-del': await run(async () => { await DB.del('handbook', { id }); await re(); }, 'Pravidlo odstránené'); break;
-  case 'demo': await run(async () => { if (!S.cl.length) { await DB.rpc('seed_demo', { p_office: S.oid }); await DB.rpc('seed_demo_payments', { p_office: S.oid }); } S.period = defPeriod(); await loadAll(); render(); }, 'Ukážkové údaje nahrané'); break;
+  case 'demo': await run(async () => { if (!S.cl.length) { await DB.rpc('seed_demo', { p_office: S.oid }); await DB.rpc('seed_demo_payments', { p_office: S.oid }); } S.period = pShift(pOf(new Date()), -1); await loadAll(); render(); }, 'Ukážkové údaje nahrané'); break;
   case 'demo-del': await run(async () => { await DB.del('inbox', { office_id: S.oid }); await DB.del('clients', { office_id: S.oid }); await DB.upd('offices', { id: S.oid }, { is_demo: false }); await re(); }, 'Ukážka odstránená'); break;
   case 'mode': await run(async () => { S.o = (await DB.upd('offices', { id: S.oid }, { reminder_mode: id }))[0]; render(true); }, { vypnute: 'Urgencie vypnuté', schvalit: 'Každú urgenciu schválite pred odoslaním', automaticky: 'Urgencie budú odchádzať automaticky' }[id]); break;
   case 'prep-now': await run(async () => { const n = await DB.rpc('prepare_reminders', { p_office: S.oid, p_period: S.period, p_now: true }); await re(); return n; }, n => n ? `Pripravené urgencie: ${n}` : 'Nikomu netreba pripravovať novú urgenciu'); break;

@@ -56,7 +56,24 @@ MAX_SEND_PER_RUN = 30
 
 
 def log(*a):
+    """Záznamy behu sú verejné (verejný repozitár): nikdy do nich nepatria mená, adresy, predmety, názvy súborov ani text chyby."""
     print(datetime.now(TZ).strftime("%H:%M:%S"), *a, flush=True)
+
+
+def tag(o) -> str:
+    return f"[{str(o['id'])[:8]}]"
+
+
+def err(e: BaseException) -> str:
+    """Chyba bez obsahu: text výnimky môže obsahovať údaje klienta, preto len typ, kód a riadky nášho kódu."""
+    code = getattr(e, "sqlstate", None) or getattr(e, "smtp_code", None) or getattr(e, "status_code", None)
+    if not code and isinstance(e, (RuntimeError, ailib.AIUnavailable)):
+        m = re.match(r"(?:Gemini |[^()\d]*\()(\d{3})\b", str(e))
+        code = m and m.group(1)
+    here = os.path.dirname(os.path.abspath(__file__))
+    lines = [f"{os.path.basename(f.filename)}:{f.lineno}" for f in traceback.extract_tb(e.__traceback__)
+             if os.path.dirname(os.path.abspath(f.filename)) == here]
+    return " ".join(x for x in (type(e).__name__, str(code or ""), "<".join(reversed(lines))) if x)
 
 
 # ---------- úložisko súborov ----------
@@ -112,7 +129,7 @@ def extract_text(data: bytes, filename: str, pages: int = 4, limit: int = 12000)
                 except UnicodeDecodeError:
                     continue
     except Exception as e:  # poškodený súbor nemá zastaviť spracovanie
-        log("text:", filename, e)
+        log("text z dokladu:", err(e))
     return ""
 
 
@@ -226,10 +243,10 @@ class Worker:
         try:
             return fn(*a, **k)
         except ailib.AIUnavailable as e:
-            log("AI nedostupná, pokračujem bez nej:", e)
+            log("AI nedostupná, pokračujem bez nej:", err(e))
             self.ai_down = True
         except Exception as e:
-            log("AI:", repr(e))
+            log("AI:", err(e))
         return None
 
     def handbook(self, o) -> list[str]:
@@ -257,8 +274,7 @@ class Worker:
                 try:
                     step(o)
                 except Exception as e:
-                    log(f"{step.__name__} [{o['name']}]:", repr(e))
-                    traceback.print_exc()
+                    log(step.__name__, tag(o), err(e))
 
     # 1) schránka
     def fetch_mail(self, o):
@@ -302,7 +318,7 @@ class Worker:
             self.q("update public.mailbox set last_uid=%s, uid_validity=%s, last_sync=now(), last_error='' where office_id=%s",
                    (last, uidvalidity, o["id"]))
             if new:
-                log(f"[{o['name']}] nové doklady zo schránky: {new}")
+                log(tag(o), f"nové doklady zo schránky: {new}")
         finally:
             try:
                 imap.logout()
@@ -462,7 +478,7 @@ class Worker:
                     try:
                         text += "\n" + extract_text(self.storage.get(a["storage_path"]), a["filename"])
                     except Exception as e:
-                        log("súbor:", e)
+                        log("súbor:", err(e))
             res = classify(from_email=row["from_email"], subject=row["subject"], filename=" ".join(names), text=text,
                            clients=clients, types=types, today=self.today, own_ico=own_ico, shared_subject=" #" in row["message_id"],
                            known_client_id=str(row["client_id"]) if row["client_id"] else None)
@@ -471,7 +487,7 @@ class Worker:
                 try:
                     blob = self.storage.get(first["storage_path"])
                 except Exception as e:
-                    log("súbor:", e)
+                    log("súbor:", err(e))
                     blob = None
                 ai = self.ai_call(self.ai.read_document, blob, first["mime"], first["filename"], types, hb) if blob else None
                 if ai:
@@ -502,7 +518,7 @@ class Worker:
                         (f" ({row['from_email']})" if row["from_email"] else "")))
             if not auto:
                 self.ask_about_doc(o, row, res, cname, tname)
-            log(f"[{o['name']}] {row['subject'][:40]!r} → {cname or '?'} / {tname or '?'} / {res.period} ({res.confidence} %, {status})")
+            log(tag(o), f"doklad {str(row['id'])[:8]}: {res.confidence} %, {status}")
 
     def ask_about_doc(self, o, row, res, cname, tname):
         who = row["from_name"] or row["from_email"] or "klient"
@@ -600,7 +616,7 @@ class Worker:
             try:
                 data, final = self.read_statement(o, row) if row["type_key"] == "bv" else self.read_invoice(o, row)
             except Exception as e:
-                log("čítanie dokladu:", repr(e))
+                log("čítanie dokladu:", err(e))
                 data, final = None, False
             if data is None:
                 tries = row["data_tries"] + (1 if self.ai_down else self.MAX_TRIES if final else self.MAX_TRIES // 3)
@@ -662,7 +678,7 @@ class Worker:
                           values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'')""",
                        (o["id"], row["client_id"], row["period"], row["id"], p.day, p.amount, p.currency, p.party, p.iban, p.vs, p.note))
         self.new_statements.append(row)
-        log(f"[{o['name']}] výpis {row['client_name']}: {len(st.payments)} pohybov, {'overený' if st.verified else 'neoverený'}")
+        log(tag(o), f"výpis: {len(st.payments)} pohybov, {'overený' if st.verified else 'neoverený'}")
         return {"vypis": {"precitany": True, "overeny": st.verified, "od": st.start.isoformat() if st.start else None,
                           "do": st.end.isoformat() if st.end else None, "iban": st.iban, "pohyby": len(st.payments)}}, True
 
@@ -677,7 +693,7 @@ class Worker:
             self.report_statement(o, row)
         n = self.q("select public.refresh_drafts(%s) as n", (o["id"],))[0]["n"]
         if n:
-            log(f"[{o['name']}] neodoslané urgencie zosúladené so stavom: {n}")
+            log(tag(o), f"neodoslané urgencie zosúladené so stavom: {n}")
 
     def pair_client(self, o, c, since):
         rows = self.q("""select b.*, coalesce((i.data->'vypis'->>'overeny')::boolean, false) as verified from public.bank_payments b
@@ -765,7 +781,7 @@ class Worker:
             else:
                 self.report(o, f"Pravidlo „{rule['text']}“ posúva urgencie, ale nenašiel som k nemu klienta s takým podkladom. "
                                "Nastavte, prosím, „Neurgovať pred dňom“ v úprave klienta.")
-            log(f"[{o['name']}] pravidlo o urgenciách: deň {day}, klientov {len(done)}")
+            log(tag(o), f"pravidlo o urgenciách: deň {day}, klientov {len(done)}")
 
     # 3) urgencie
     def reminders(self, o):
@@ -780,7 +796,7 @@ class Worker:
         n = sum(self.q("select public.prepare_reminders(%s,%s,false) as n", (o["id"], p))[0]["n"] for p in open_periods(self.today))
         self.q("update public.offices set last_reminder_run=%s where id=%s", (self.today, o["id"]))
         if n:
-            log(f"[{o['name']}] pripravené urgencie: {n}")
+            log(tag(o), f"pripravené urgencie: {n}")
 
     def send_approved(self, o):
         rows = self.q("select r.*, c.name as client_name from public.reminders r join public.clients c on c.id=r.client_id "
@@ -815,7 +831,7 @@ class Worker:
                     self.q("update public.reminders set status='odoslana', sent_at=now(), error='' where id=%s", (r["id"],))
                     self.q("insert into public.events(office_id, client_id, period, kind, text, actor) values (%s,%s,%s,'urgencia',%s,null)",
                            (o["id"], r["client_id"], r["period"], f"Odoslaná {r['stage']}. pripomienka na {r['to_email']}"))
-                    log(f"[{o['name']}] odoslané: {r['client_name']}")
+                    log(tag(o), f"odoslaná urgencia {str(r['id'])[:8]}")
                 except Exception as e:
                     self.q("update public.reminders set status='chyba', error=%s where id=%s", (f"Odoslanie zlyhalo: {e}"[:300], r["id"]))
         finally:
@@ -857,10 +873,10 @@ class Worker:
                 except Exception:
                     pass
         except Exception as e:
-            log(f"[{o['name']}] upozornenie sa nepodarilo odoslať:", repr(e))
+            log(tag(o), "upozornenie sa nepodarilo odoslať:", err(e))
             return
         self.q("update public.questions set notified_at=now() where id = any(%s)", ([q["id"] for q in new],))
-        log(f"[{o['name']}] upozornenie správcovi: {len(new)} otázok")
+        log(tag(o), f"upozornenie správcovi: {len(new)} otázok")
 
     @staticmethod
     def smtp_connect(mb):
@@ -891,4 +907,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:  # výpis výnimky by šiel do verejného záznamu
+        log("beh zlyhal:", err(e))
+        sys.exit(1)

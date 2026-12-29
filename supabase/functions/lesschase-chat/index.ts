@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
     const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Bratislava" }));
     const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(body.period || "") ? body.period! : defPeriod(now);
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const [office, types, clients, reqs, questions, handbook, history, events, drafts] = await Promise.all([
+    const [office, types, clients, reqs, questions, handbook, history, events, drafts, payments] = await Promise.all([
       sb.from("offices").select("id, name, reminder_mode, deadline_day").eq("id", oid).single(),
       sb.from("doc_types").select("id, key, label").eq("office_id", oid).order("position"),
       sb.from("clients").select("id, name, email, ico, reminders_paused_until").eq("office_id", oid).eq("active", true).order("name"),
@@ -48,12 +48,15 @@ Deno.serve(async (req) => {
       sb.from("chat_messages").select("role, content").eq("office_id", oid).order("created_at", { ascending: false }).limit(12),
       sb.from("events").select("text, created_at, client_id").eq("office_id", oid).order("created_at", { ascending: false }).limit(20),
       sb.from("reminders").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "koncept"),
+      sb.from("bank_payments").select("client_id, amount, currency, status, day, party, vs").eq("office_id", oid).eq("period", period).in("status", ["chyba", "na_kontrolu"]).order("day").limit(1000),
     ]);
     const snap: Snapshot = {
       office: chk(office) as Office, period, today, userName: mem[0].full_name || u.user.email || "",
       types: chk(types) || [], clients: chk(clients) || [], reqs: chk(reqs) || [], questions: chk(questions) || [],
       handbook: (chk(handbook) || []).map((h: { text: string }) => h.text),
       history: (chk(history) || []).reverse(), events: chk(events) || [], drafts: drafts.count || 0,
+      payments: (payments.data || []).map((p) => ({ client_id: p.client_id, amount: +p.amount, status: p.status,
+        text: `${Math.abs(+p.amount).toFixed(2).replace(".", ",")} ${p.currency === "EUR" ? "€" : p.currency} z ${p.day.split("-").reverse().map(Number).slice(0, 2).join(". ")}. ${p.party}${p.vs ? " VS " + p.vs : ""}`.trim() })),
     };
     const db: Db = {
       async setRequirement(c, t, p, st) { chk(await sb.rpc("set_requirement", { p_client: c, p_doc_type: t, p_period: p, p_status: st, p_reason: "" })); },
