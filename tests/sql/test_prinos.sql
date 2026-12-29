@@ -22,14 +22,18 @@ insert into reminders(office_id,client_id,period,to_email,subject,body,status,cr
  (:'oa',:'cl','2026-11','n@x.sk','s','b','odoslana','2026-12-13 08:00','2026-12-13 09:30','2026-12-13 09:40'),
  (:'oa',:'cl','2026-11','n@x.sk','s','b','koncept','2026-12-16 08:00',null,null),
  (:'oa',:'cl','2026-10','n@x.sk','s','b','odoslana','2026-11-13 08:00','2026-11-13 08:00','2026-11-13 08:01');
+insert into bank_payments(office_id,client_id,period,inbox_id,day,amount,status,decided_by)
+ select :'oa',:'cl','2026-11',(select id from inbox where subject='auto'),'2026-11-05',-10,s,b
+ from (values ('sparovane','robot'),('sparovane','robot'),('chyba','robot'),('na_kontrolu','robot'),('sparovane','clovek'),('netreba','clovek')) v(s,b);
 select * from public.work_report(:'oa');
 do $$ declare r record; begin
   select * into r from public.work_report((select id from offices)) where period='2026-11';
   if (r.docs_auto,r.docs_confirmed,r.docs_fixed,r.reminders_sent,r.reminders_approved) is distinct from (2,2,3,2,1) then raise exception 'ZLÉ POČTY: %', r; end if;
+  if (r.payments_matched,r.payments_missing,r.payments_decided) is distinct from (2,1,2) then raise exception 'ZLÉ PLATBY: %', r; end if;
   if (select count(*) from public.work_report((select id from offices))) <> 2 then raise exception 'ZLÉ OBDOBIA'; end if;
   raise notice 'počty OK';
 end $$;
-update offices set save_doc_min=2.5, save_hour_rate=18, save_set_at=now();
+update offices set save_doc_min=2.5, save_match_min=2, save_hour_rate=18, save_set_at=now();
 do $$ begin update offices set save_doc_min=-1; raise exception 'ZÁPORNÉ MINÚTY'; exception when check_violation then raise notice 'záporné minúty odmietnuté OK'; end $$;
 -- iná kancelária nevidí nič
 select set_config('oa.id',:'oa',false);

@@ -557,17 +557,20 @@ function vUrgencie() {
 }
 
 /* ---------- Výsledky (čo LessChase urobil a koľko času to ušetrilo) ---------- */
-const SAVE_DEF = { save_doc_min: 3, save_check_min: 1, save_reminder_min: 5, save_approve_min: 1, save_hour_rate: 15 };
+const SAVE_DEF = { save_doc_min: 3, save_check_min: 1, save_reminder_min: 5, save_approve_min: 1, save_match_min: 1, save_hour_rate: 15 };
 const saveVal = k => Number(S.o[k] ?? SAVE_DEF[k]);
-const workOf = p => (S.wr || []).find(x => x.period === p) || { period: p, docs_auto: 0, docs_confirmed: 0, docs_fixed: 0, reminders_sent: 0, reminders_approved: 0 };
+const WORK0 = { docs_auto: 0, docs_confirmed: 0, docs_fixed: 0, reminders_sent: 0, reminders_approved: 0, payments_matched: 0, payments_missing: 0, payments_decided: 0 };
+const workOf = p => ({ period: p, ...WORK0, ...(S.wr || []).find(x => x.period === p) });
 const nf = (n, d = 1) => Number(n).toLocaleString('sk-SK', { maximumFractionDigits: d });
 const fMin = m => { const a = Math.round(Math.abs(m)), h = Math.floor(a / 60), r = a % 60; return (m < 0 && a ? '−' : '') + (h ? `${h} h${r ? ` ${r} min` : ''}` : `${r} min`); };
 function saving(w) {
+ w = { ...WORK0, ...w };
  const lines = [
   ['Doklady, ktoré zaradil sám', w.docs_auto, saveVal('save_doc_min'), 1],
   ['Doklady, pri ktorých ste jeho návrh len potvrdili', w.docs_confirmed, saveVal('save_doc_min'), 1],
   ['Odoslané urgencie', w.reminders_sent, saveVal('save_reminder_min'), 1],
-  ['Vaša kontrola a oprava dokladov', w.docs_confirmed + w.docs_fixed, saveVal('save_check_min'), -1],
+  ['Platby z výpisu, ku ktorým sám našiel faktúru', w.payments_matched, saveVal('save_match_min'), 1],
+  ['Vaša kontrola dokladov a platieb', w.docs_confirmed + w.docs_fixed + w.payments_decided, saveVal('save_check_min'), -1],
   ['Vaše schvaľovanie urgencií', w.reminders_approved, saveVal('save_approve_min'), -1]
  ].map(([label, n, min, sign]) => ({ label, n, min, sign, total: sign * n * min }));
  return { lines, net: lines.reduce((a, l) => a + l.total, 0) };
@@ -582,25 +585,26 @@ function vVysledky() {
  <div class="g kpis">${[
    ['Ušetrený čas (odhad)', fMin(sv.net), 'po odpočítaní vašej kontroly', 'clock'],
    ['Zaradené doklady', docs, w.docs_auto === docs ? 'všetky bez vášho zásahu' : `${w.docs_auto} bez vášho zásahu, ${w.docs_confirmed} ste potvrdili`, 'file'],
+   ['Spárované platby', w.payments_matched, w.payments_missing ? `pri ${w.payments_missing} ${w.payments_missing === 1 ? 'platbe' : 'platbách'} chýba faktúra` : 'z bankových výpisov', 'link'],
    ['Odoslané urgencie', w.reminders_sent, w.reminders_approved ? `${w.reminders_approved} ste schválili` : 'bez vášho zásahu', 'send'],
    ['Hodnota času (odhad)', eur(sv.net), `pri ${nf(saveVal('save_hour_rate'), 2)} € za hodinu práce`, 'trend']]
-  .map(k => `<div class="panel kpi"><div class="l"><span class="ico">${ic(k[3])}</span>${k[0]}</div><div class="v">${k[1]}</div><div class="s">${docs || w.reminders_sent || k[3] === 'trend' || k[3] === 'clock' ? k[2] : 'za toto obdobie zatiaľ nič'}</div></div>`).join('')}</div>
+  .map(k => `<div class="panel kpi"><div class="l"><span class="ico">${ic(k[3])}</span>${k[0]}</div><div class="v">${k[1]}</div><div class="s">${docs || w.reminders_sent || w.payments_matched || w.payments_missing || k[3] === 'trend' || k[3] === 'clock' ? k[2] : 'za toto obdobie zatiaľ nič'}</div></div>`).join('')}</div>
  <div class="g two">
   <section class="panel"><div class="ph"><h2>Ako odhad vznikol</h2><span>${esc(pLabel(S.period))}</span></div>
    <div class="tbl"><table class="ct wr"><thead><tr><th>Úkon</th><th>Počet</th><th>Minút</th><th>Spolu</th></tr></thead><tbody>
    ${sv.lines.map(l => `<tr><td>${l.label}</td><td>${l.n}</td><td>${nf(l.min)}</td><td>${l.total < 0 ? '' : l.total ? '+' : ''}${fMin(l.total)}</td></tr>`).join('')}
    </tbody><tfoot><tr><th scope="row" colspan="3">Ušetrený čas</th><td>${fMin(sv.net)}</td></tr></tfoot></table></div>
-   <p class="wrn">${w.docs_fixed ? `Doklady, pri ktorých ste museli niečo zmeniť alebo doplniť (${w.docs_fixed}), sa ako úspora nerátajú. ` : ''}Doklady, ktoré ste nahrali sami, a doklady čakajúce na potvrdenie v prehľade nie sú.</p>
+   <p class="wrn">${w.docs_fixed ? `Doklady, pri ktorých ste museli niečo zmeniť alebo doplniť (${w.docs_fixed}), sa ako úspora nerátajú. ` : ''}Doklady, ktoré ste nahrali sami, a doklady čakajúce na potvrdenie v prehľade nie sú. Platby bez faktúry sa ako úspora nerátajú.</p>
   </section>
   <form class="panel" data-form="saveset"><div class="ph"><h2>Predpoklady</h2>${S.o.save_set_at ? tag(['Vaše hodnoty', 't-ok']) : tag(['Predvolené odhady', 't-mut'])}</div>
    <div class="form"><p class="full" style="margin:0;color:var(--mut);font-size:14px">${S.o.save_set_at ? `Uložené ${fDT(S.o.save_set_at)}. Zmena prepočíta všetky obdobia.` : 'Zatiaľ počítame s našimi odhadmi. Zadajte, koľko to trvá u vás, a výsledok bude presnejší.'}</p>
-   ${field('save_doc_min', 'Ručné zaradenie jedného dokladu (min)', 120)}${field('save_check_min', 'Kontrola dokladu v LessChase (min)', 120)}
+   ${field('save_doc_min', 'Ručné zaradenie jedného dokladu (min)', 120)}${field('save_check_min', 'Kontrola dokladu alebo platby (min)', 120)}
    ${field('save_reminder_min', 'Ručné napísanie jednej urgencie (min)', 120)}${field('save_approve_min', 'Schválenie jednej urgencie (min)', 120)}
-   ${field('save_hour_rate', 'Cena hodiny práce (€)', 1000)}
+   ${field('save_match_min', 'Ručné dohľadanie faktúry k platbe (min)', 120)}${field('save_hour_rate', 'Cena hodiny práce (€)', 1000)}
    <div class="full"><button class="btn pri" type="submit">Uložiť a prepočítať</button></div></div></form>
  </div>
- ${S.wr.length ? `<section class="panel" style="margin-top:16px"><div class="ph"><h2>Podľa období</h2><span>najviac 12 posledných</span></div><div class="tbl"><table class="ct wr obd"><thead><tr><th>Obdobie</th><th>Doklady</th><th>Urgencie</th><th>Čas</th><th>Hodnota</th></tr></thead><tbody>
- ${S.wr.map(x => { const n = saving(x).net; return `<tr><td>${esc(pLabel(x.period))}</td><td>${x.docs_auto + x.docs_confirmed}</td><td>${x.reminders_sent}</td><td>${fMin(n)}</td><td>${eur(n)}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}`;
+ ${S.wr.length ? `<section class="panel" style="margin-top:16px"><div class="ph"><h2>Podľa období</h2><span>najviac 12 posledných</span></div><div class="tbl"><table class="ct wr obd"><thead><tr><th>Obdobie</th><th>Doklady</th><th>Platby</th><th>Urgencie</th><th>Čas</th><th>Hodnota</th></tr></thead><tbody>
+ ${S.wr.map(x => { const n = saving(x).net; return `<tr><td>${esc(pLabel(x.period))}</td><td>${x.docs_auto + x.docs_confirmed}</td><td>${x.payments_matched || 0}</td><td>${x.reminders_sent}</td><td>${fMin(n)}</td><td>${eur(n)}</td></tr>`; }).join('')}</tbody></table></div></section>` : ''}`;
 }
 
 /* ---------- Nastavenia ---------- */
